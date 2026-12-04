@@ -426,6 +426,73 @@ details[open] summary{margin-bottom:8px;color:var(--ac)}
 .fbtn{background:var(--card-sub);color:var(--mu);border:1px solid var(--bd-strong);padding:6px 12px;font-size:12.5px;border-radius:999px;box-shadow:none}
 .fbtn.on{background:var(--ac);color:var(--act);border-color:transparent}
 
+/* Step-by-Step Sub-Wizard inside Course Setup */
+.subwiz-bar{
+ display:flex;
+ gap:6px;
+ flex-wrap:wrap;
+ padding:8px;
+ margin-bottom:16px;
+ background:var(--card);
+ border:1px solid var(--bd);
+ border-radius:14px;
+ box-shadow:var(--shadow-sm);
+}
+.subwiz-btn{
+ flex:1;
+ min-width:130px;
+ background:var(--card-sub);
+ color:var(--mu);
+ border:1px solid var(--bd);
+ border-radius:10px;
+ padding:8px 11px;
+ font-size:12.5px;
+ font-weight:600;
+ box-shadow:none;
+ justify-content:flex-start;
+ text-align:left;
+}
+.subwiz-btn:hover:not(.on){
+ color:var(--tx);
+ border-color:var(--ac);
+ background:var(--ac-soft);
+}
+.subwiz-btn.on{
+ background:var(--ac-soft);
+ color:var(--ac);
+ border-color:var(--ac);
+ box-shadow:0 0 0 2px rgba(13,148,136,0.12);
+}
+.subwiz-num{
+ display:inline-grid;
+ place-items:center;
+ width:20px;
+ height:20px;
+ border-radius:999px;
+ font-size:11px;
+ font-weight:700;
+ background:var(--bd);
+ color:var(--tx);
+ flex-shrink:0;
+}
+.subwiz-btn.on .subwiz-num{
+ background:var(--ac);
+ color:var(--act);
+}
+.subwiz-nav{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ flex-wrap:wrap;
+ margin:12px 0 20px;
+ padding:12px 16px;
+ background:var(--card);
+ border:1px solid var(--bd);
+ border-radius:14px;
+ box-shadow:var(--shadow-sm);
+}
+
 /* Gen-Z / Modern Gradient Kinetic Status Bar */
 @keyframes gzShimmer{
  0%{background-position:200% 0}
@@ -647,8 +714,12 @@ PSO2: Construction, Execution and Maintenance: execute civil engineering constru
 </div>
 <div id="p2" style="display:none">
 <h1>Course Setup</h1>
-<p class="sub">Configure your course details, semester calendar, units, and practicals once. Every subsequent module uses this workspace data automatically.</p>
-<div class="card"><h2>Course Details</h2>
+<p class="sub">Enter your course details step by step—only one focused section is shown at a time.</p>
+
+<div class="subwiz-bar" id="subwizbar" role="tablist" aria-label="Course Setup Sub-Steps"></div>
+
+<div id="sw0" class="sw-pane">
+<div class="card"><h2>1. Course &amp; Faculty Details</h2>
 <div class="grid"><div><label for="kcode">Course code</label><input id="kcode" list="codes" inputmode="numeric" autocomplete="off" placeholder="e.g. 313323"><div id="kinfo" class="hint">Type a 6-digit MSBTE course code.</div></div>
 <div><label for="ayear">Academic year</label><input id="ayear" placeholder="2026-27"></div>
 <div><label for="kstaff">Course teacher name</label><input id="kstaff" placeholder="e.g. Ms P.V. Bhosale"></div>
@@ -658,36 +729,62 @@ PSO2: Construction, Execution and Maintenance: execute civil engineering constru
 <div><label for="kcname">Course name (not in built-in list)</label><input id="kcname" placeholder="e.g. Advance Construction Techniques"></div>
 <div><label for="kcsem">Semester</label><select id="kcsem"><option value="1">Semester I (FYCE)</option><option value="2">Semester II (FYCE)</option><option value="3" selected>Semester III (SYCE)</option><option value="4">Semester IV (SYCE)</option><option value="5">Semester V (TYCE)</option><option value="6">Semester VI (TYCE)</option></select></div>
 </div>
-<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--bd);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-  <img id="klogoprev" alt="KJEI Trinity Logo" style="width:42px;height:52px;border-radius:8px;border:1px solid var(--bd);object-fit:contain;background:#fff;padding:3px">
-  <div style="flex:1;min-width:220px">
-    <div style="font-weight:600;font-size:13px">Official KJEI’s Trinity Polytechnic Logo Embedded</div>
-    <div id="klogoinfo" class="hint" style="margin-top:2px">Automatically embedded on CO–PO–PSO Mapping, Lesson Plan, and Assignment PDFs.</div>
-  </div>
-  <details style="margin:0;padding:6px 12px">
-    <summary style="font-size:12.5px;margin:0">Replace Logo (Optional)</summary>
-    <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <input type="file" id="klogo" accept="image/png,image/jpeg,image/webp" style="max-width:240px">
-      <button type="button" id="klogorst" class="sec" style="padding:7px 12px;font-size:12.5px">Restore Trinity Logo</button>
+<details style="margin-top:14px">
+  <summary>Institute Logo on PDFs (Trinity Logo Pre-Embedded — click to view or replace)</summary>
+  <div style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <img id="klogoprev" alt="KJEI Trinity Logo" style="width:42px;height:52px;border-radius:8px;border:1px solid var(--bd);object-fit:contain;background:#fff;padding:3px">
+    <div style="flex:1;min-width:200px">
+      <div style="font-weight:600;font-size:13px">Official KJEI’s Trinity Polytechnic Logo Embedded</div>
+      <div id="klogoinfo" class="hint" style="margin-top:2px">Automatically embedded on CO–PO–PSO Mapping, Lesson Plan, Assignment &amp; Class Test PDFs.</div>
     </div>
-  </details>
+    <input type="file" id="klogo" accept="image/png,image/jpeg,image/webp" style="max-width:220px">
+    <button type="button" id="klogorst" class="sec" style="padding:7px 12px;font-size:12.5px">Restore Trinity Logo</button>
+  </div>
+</details>
 </div>
 </div>
-<div class="card"><h2>Semester Duration &amp; Teaching Schedule</h2>
+
+<div id="sw1" class="sw-pane" style="display:none">
+<div class="card"><h2>2. Semester Dates, Lectures &amp; Batches</h2>
 <div class="grid"><div><label for="kfrom">Semester starts</label><input type="date" id="kfrom"></div><div><label for="kto">Semester ends</label><input type="date" id="kto"></div></div>
 <label style="margin-top:16px">Theory lectures per weekday (Saturdays &amp; Sundays skipped automatically)</label><div class="grid" id="klec"></div>
-<label style="margin-top:16px">Practical batches &amp; lab days</label><div id="kbatches"></div>
-<label style="margin-top:16px">Maharashtra public holidays in this period (ticked = skipped)</label><div id="khl" style="margin-top:4px"></div>
-<div class="hint">2026 dates follow the Govt. of Maharashtra notification; 2027 tentative dates can be unticked if your institute works that day.</div>
-<label style="margin-top:16px">Other non-teaching days: exams, vacation, events (optional)</label><input id="khol" placeholder="e.g. 12/10/2026, 5/11/2026 to 15/11/2026"></div>
-<h2 style="margin:24px 2px 12px">Theory Units (Syllabus, Lectures, CO &amp; TLO)</h2>
+<label style="margin-top:16px">Practical batches &amp; lab days (K2 starts after week 1)</label><div id="kbatches"></div>
+<details style="margin-top:14px">
+  <summary>Holidays &amp; Unit Test Dates (strictly omitted from K1 &amp; K2 planning)</summary>
+  <label style="margin-top:8px">Maharashtra public holidays in this period (ticked = skipped)</label><div id="khl" style="margin-top:4px"></div>
+  <div class="hint">2026 dates follow the Govt. of Maharashtra notification; 2027 tentative dates can be unticked if your institute works that day.</div>
+  <label style="margin-top:14px">Unit Test dates (selected dates are omitted from K1 &amp; K2)</label>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <div><label for="kut1from" style="font-weight:500">Unit Test 1 date / start</label><input type="date" id="kut1from"></div>
+    <div><label for="kut1to" style="font-weight:500">Unit Test 1 end (optional)</label><input type="date" id="kut1to"></div>
+    <div><label for="kut2from" style="font-weight:500">Unit Test 2 date / start</label><input type="date" id="kut2from"></div>
+    <div><label for="kut2to" style="font-weight:500">Unit Test 2 end (optional)</label><input type="date" id="kut2to"></div>
+  </div>
+  <label style="margin-top:14px">Other non-teaching days: exams, vacation, events (optional)</label><input id="khol" placeholder="e.g. 12/10/2026, 5/11/2026 to 15/11/2026">
+</details>
+</div>
+</div>
+
+<div id="sw2" class="sw-pane" style="display:none">
+<div class="card"><h2>3. Theory Units (Syllabus, Lectures, CO &amp; TLO)</h2>
 <div id="kunits"></div>
-<div class="row" style="margin:0 0 18px"><button class="sec" id="kaddu" type="button">+ Add Theory Unit</button></div>
-<div class="card"><h2>Teaching Methods (Pedagogy)</h2><div id="kped"></div>
+<div class="row" style="margin-top:10px"><button class="sec" id="kaddu" type="button">+ Add Theory Unit</button></div>
+</div>
+</div>
+
+<div id="sw3" class="sw-pane" style="display:none">
+<div class="card"><h2>4. Teaching Methods (Pedagogy)</h2><div id="kped"></div>
 <label style="font-weight:500;display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--bd);cursor:pointer"><input type="checkbox" id="kaiped"> Let AI choose the best ticked method for each topic (slower; otherwise ticked methods rotate evenly).</label></div>
-<h2 style="margin:24px 2px 12px">Laboratory Practicals (for K2 Plan)</h2>
+</div>
+
+<div id="sw4" class="sw-pane" style="display:none">
+<div class="card"><h2>5. Laboratory Practicals (for K2 Plan)</h2>
 <div id="kprs"></div>
-<div class="row" style="margin:0 0 18px"><button class="sec" id="kaddp" type="button">+ Add Practical</button></div>
+<div class="row" style="margin-top:10px"><button class="sec" id="kaddp" type="button">+ Add Practical</button></div>
+</div>
+</div>
+
+<div class="subwiz-nav" id="subwiznav"></div>
 </div>
 <div id="p5" style="display:none">
 <h1>K1 Teaching Plan &amp; K2 Laboratory Plan</h1>
@@ -1030,6 +1127,63 @@ async function runWithStatusBar(startLabel,fn,doneLabel){
  }
 }
 
+/* ---------- Course Setup Step-by-Step Sub-Wizard ---------- */
+const SUBWIZ=[
+ ["sw0","1. Course & Faculty"],
+ ["sw1","2. Schedule & Tests"],
+ ["sw2","3. Theory Units"],
+ ["sw3","4. Pedagogy"],
+ ["sw4","5. Practicals"]
+];
+let SUBCUR=0;
+function showSubStep(idx){
+ SUBCUR=Math.max(0,Math.min(SUBWIZ.length-1,idx));
+ SUBWIZ.forEach((s,j)=>{
+  const pane=$(s[0]);
+  if(pane)pane.style.display=j===SUBCUR?"block":"none";
+ });
+ const bar=$("subwizbar");
+ if(bar){
+  [...bar.children].forEach((b,j)=>{
+   b.className="subwiz-btn"+(j===SUBCUR?" on":"");
+  });
+ }
+ const nav=$("subwiznav");
+ if(nav){
+  const prevHtml=SUBCUR>0
+   ?`<button type="button" class="sec" data-swact="prev">← Previous: ${SUBWIZ[SUBCUR-1][1].slice(3)}</button>`
+   :`<span class="note">Sub-step ${SUBCUR+1} of ${SUBWIZ.length}</span>`;
+  const nextHtml=SUBCUR<SUBWIZ.length-1
+   ?`<button type="button" data-swact="next">Next: ${SUBWIZ[SUBCUR+1][1].slice(3)} →</button>`
+   :`<button type="button" data-swact="done">Done with Course Setup → Step 2</button>`;
+  nav.innerHTML=prevHtml+`<span class="note" style="font-weight:600">Step ${SUBCUR+1} / ${SUBWIZ.length}</span>`+nextHtml;
+ }
+}
+(()=>{
+ const bar=$("subwizbar");
+ if(bar){
+  bar.innerHTML=SUBWIZ.map((s,i)=>`<button type="button" class="subwiz-btn${i===0?" on":""}" data-si="${i}"><span class="subwiz-num">${i+1}</span><span>${s[1].slice(3)}</span></button>`).join("");
+  bar.onclick=e=>{
+   const b=e.target.closest("button[data-si]");if(!b)return;
+   const target=+b.dataset.si;
+   if(target>0&&!kcourse()){alert("Please enter a valid 6-digit course code (and course name if custom) first.");return}
+   showSubStep(target);
+  };
+ }
+ const nav=$("subwiznav");
+ if(nav){
+  nav.onclick=e=>{
+   const b=e.target.closest("button[data-swact]");if(!b)return;
+   const act=b.dataset.swact;
+   if(act==="prev"){showSubStep(SUBCUR-1);window.scrollTo({top:0})}
+   else if(act==="next"){
+    if(SUBCUR===0&&!kcourse()){alert("Please enter a valid 6-digit course code (and course name if custom) first.");return}
+    showSubStep(SUBCUR+1);window.scrollTo({top:0});
+   }else if(act==="done"){goStep(1)}
+  };
+ }
+ showSubStep(0);
+})();
 const STEPS=[["p2","1. Course Setup"],["p1","2. CO-PO-PSO Mapping"],["p5","3. K1 & K2 Plans"],["p4","4. Lesson Plans"],["p3","5. K7 Test Analysis"],["p6","6. Assignments"],["p7","7. Bright / Avg / Weak"],["p8","8. Class Tests"]];
 let CUR=0;
 
@@ -1516,8 +1670,27 @@ function renderHols(){
  const a=pd(f),b=pd(t),L=HOL.filter(h=>{const d=pd(h[0]),g=d.getDay();return d>=a&&d<=b&&g>0&&g<6});
  box.innerHTML=L.length?L.map(h=>`<label style="font-weight:400;display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer"><input type="checkbox" class="kh" value="${h[0]}"${KEEP.has(h[0])?"":" checked"}> ${fd(pd(h[0]))} (${DAYN[pd(h[0]).getDay()].slice(0,3)}) — ${esc2(h[1])}</label>`).join(""):'<span class="note">No weekday public holidays in this period.</span>'}
 $("kfrom").onchange=$("kto").onchange=renderHols;renderHols();
+function addDateRangeToSet(setObj,fromStr,toStr){
+ if(!fromStr)return;
+ const a=pd(fromStr);
+ const b=toStr?pd(toStr):pd(fromStr);
+ if(isNaN(a.getTime())||isNaN(b.getTime())||b<a)return;
+ for(let d=new Date(a);d<=b;d.setDate(d.getDate()+1))setObj.add(ymd(d));
+}
+function unitTestSkipSet(){
+ const s=new Set();
+ addDateRangeToSet(s,$("kut1from")?$("kut1from").value:"",$("kut1to")?$("kut1to").value:"");
+ addDateRangeToSet(s,$("kut2from")?$("kut2from").value:"",$("kut2to")?$("kut2to").value:"");
+ return s;
+}
 function skipSet(){
  const s=new Set([...document.querySelectorAll(".kh")].filter(c=>c.checked).map(c=>c.value));
+ const f=$("kfrom").value,t=$("kto").value;
+ if(f&&t&&pd(t)>=pd(f)){
+  const a=pd(f),b=pd(t);
+  HOL.forEach(h=>{const d=pd(h[0]);if(d>=a&&d<=b)s.add(ymd(d));});
+ }
+ unitTestSkipSet().forEach(d=>s.add(d));
  let x=($("khol").value||"").replace(/[–—]/g,"-");const D="\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{4}",cv=t=>{const[a,b,c]=t.split(/[\/.\-]/).map(Number);return new Date(c,b-1,a)};
  x=x.replace(new RegExp("("+D+")\\s+(?:to|-)\\s+("+D+")","gi"),(m,a,b)=>{for(let d=cv(a);d<=cv(b);d.setDate(d.getDate()+1))s.add(ymd(d));return" "});
  (x.match(new RegExp(D,"g"))||[]).forEach(t=>s.add(ymd(cv(t))));
@@ -1631,9 +1804,14 @@ function makeK(U,P,ped){
   const q=[14,90,80,24,24,24,25],Q=[M];q.forEach((w,i)=>Q.push(Q[i]+w));
   bs.forEach(b=>{
    const wMap={};b.wds.forEach(wd=>{wMap[wd]=1});
-   const S2=slotList(wMap,from,to,skip);
+   const k2Start=new Date(from.getFullYear(),from.getMonth(),from.getDate()+7);
+   let S2=k2Start<=to?slotList(wMap,k2Start,to,skip):[];
+   if(S2.length&&Ls.length){
+    const firstLecDate=Ls[0];
+    while(S2.length&&S2[0]<=firstLecDate)S2.shift();
+   }
    const dayLbl=b.wds.map(wd=>DAYN[wd]).join(" & ");
-   if(S2.length<P.length)warn.push(`Batch ${b.b}: only ${S2.length} ${dayLbl} lab slot(s) for ${P.length} practicals. The last ${P.length-S2.length} have no planned date.`);
+   if(S2.length<P.length)warn.push(`Batch ${b.b}: only ${S2.length} ${dayLbl} lab slot(s) available after week 1 (excluding holidays & unit tests) for ${P.length} practicals. The last ${P.length-S2.length} have no planned date.`);
    const head2=()=>{
     d.setFont("times","bold");d.setFontSize(9);d.text("For AICTE Diploma Engineering Courses wef - 2023-24",M,M+4);d.text(`K2-${b.b} (PRACT)`,W-M,M+4,{align:"right"});
     d.setFontSize(12);d.text("Maharashtra State Board of Technical Education",W/2,M+11,{align:"center"});
@@ -3486,6 +3664,9 @@ function renderSumm(){
  const P=[...document.querySelectorAll(".kpr")].filter(c=>c.querySelector(".pt").value.trim()||c.querySelector(".pl").value.trim()).length;
  const bs=getActiveBatches().map(b=>`${b.b} (${b.wds.map(wd=>DAYN[wd].slice(0,3)).join(" & ")}${b.wds.length>1?" · 2x/wk":""})`);
  P?ok(`${P} practical(s), batches: ${bs.join(", ")||"none selected"}`):no("No practicals entered, so K2 will be skipped.");
+ const utDates=[...unitTestSkipSet()];
+ if(utDates.length)ok(`Omitted Unit Test date(s) from K1 & K2: ${utDates.map(d=>fd(pd(d))).join(", ")}`);
+ if(f&&t&&pd(t)>=pd(f))ok(`K2 practical dates start after 1st week (${fd(new Date(pd(f).getFullYear(),pd(f).getMonth(),pd(f).getDate()+7))}) so theory coverage precedes lab sessions.`);
  box.innerHTML=rows.map(r=>`<p style="margin:6px 0;${r[0]==="⚠"?"color:#d97706;border-color:rgba(217,119,6,0.35)":"color:var(--good);border-color:rgba(5,150,105,0.28)"}">${esc2(r)}</p>`).join("")}
 function showTab(i){
  CUR=i;STEPS.forEach((s,j)=>{$(s[0]).style.display=j==i?"block":"none"});
@@ -3512,7 +3693,7 @@ function saveDraft(){
    const state={
     kcode:$("kcode").value,kcname:$("kcname").value,kcsem:$("kcsem").value,
     ayear:$("ayear").value,kstaff:$("kstaff").value,kdiv:$("kdiv").value,kabbr:$("kabbr").value,
-    kfrom:$("kfrom").value,kto:$("kto").value,khol:$("khol").value,psos:$("psos").value,
+    kfrom:$("kfrom").value,kto:$("kto").value,kut1from:$("kut1from").value,kut1to:$("kut1to").value,kut2from:$("kut2from").value,kut2to:$("kut2to").value,khol:$("khol").value,psos:$("psos").value,
     keep:[...KEEP],
     klec:[...document.querySelectorAll(".kl")].map(s=>s.value),
     kb:[...document.querySelectorAll(".kb")].map(c=>c.checked),
@@ -3563,6 +3744,10 @@ function loadDraft(){
   if(st.kabbr)$("kabbr").value=st.kabbr;
   if(st.kfrom)$("kfrom").value=st.kfrom;
   if(st.kto)$("kto").value=st.kto;
+  if(st.kut1from)$("kut1from").value=st.kut1from;
+  if(st.kut1to)$("kut1to").value=st.kut1to;
+  if(st.kut2from)$("kut2from").value=st.kut2from;
+  if(st.kut2to)$("kut2to").value=st.kut2to;
   if(st.khol)$("khol").value=st.khol;
   if(st.psos)$("psos").value=st.psos;
   if(Array.isArray(st.keep))st.keep.forEach(d=>KEEP.add(d));
