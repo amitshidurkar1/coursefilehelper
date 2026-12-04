@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self';">
 <title>AcadMap Studio — CO–PO–PSO Mapper &amp; MSBTE Academic Suite</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -525,6 +525,17 @@ details[open] summary{margin-bottom:8px;color:var(--ac)}
  animation:gzFloatIn .22s cubic-bezier(.22,1,.36,1);
 }
 .gz-bar-wrap.show{display:block}
+body.gz-busy main button,
+body.gz-busy main select,
+body.gz-busy main input,
+body.gz-busy main textarea{
+ pointer-events:none;
+ opacity:.72;
+}
+body.gz-busy .topbar .top-actions button:not(#themetoggle){
+ pointer-events:none;
+ opacity:.55;
+}
 .gz-bar-top{
  display:flex;
  align-items:center;
@@ -651,7 +662,7 @@ details[open] summary{margin-bottom:8px;color:var(--ac)}
   .topbar-in{padding:10px 14px}
 }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body>
 <header class="topbar">
@@ -1058,6 +1069,10 @@ PO7:["learn","latest","emerging","modern","update","adapt","new technolog","rese
 const LW={3:"High",2:"Medium",1:"Low"};
 const STOP=new Set("the and for with that this from using given various basic about into their them these those which such also over under based apply use".split(" "));
 const $=id=>document.getElementById(id);
+function safeJSONParse(raw){
+ if(typeof raw!=="string"||raw.length>2500000)return null;
+ return JSON.parse(raw,(k,v)=>(k==="__proto__"||k==="constructor"||k==="prototype")?undefined:v);
+}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let S=null,GEMINI_COOLDOWN_UNTIL=0;
@@ -1072,7 +1087,7 @@ let DIF_FILTER="all";
 let CT_LIST=[];
 const CT_DATES={};
 /* ---------- Gen-Z Modern Live Progress Bar Controller ---------- */
-let GZ_TIMER=null,GZ_VAL=0;
+let GZ_TIMER=null,GZ_VAL=0,GZ_SEQ=0,GZ_RUNNING=false;
 function gzShow(label,pct){
  const bar=$("gzbar"),txt=$("gztext"),fill=$("gzfill"),tag=$("gzpct");
  if(!bar)return;
@@ -1090,7 +1105,10 @@ function gzShow(label,pct){
 }
 function gzTick(label,minP,maxP){
  clearInterval(GZ_TIMER);
- GZ_VAL=minP||12;
+ GZ_SEQ++;
+ GZ_RUNNING=true;
+ document.body.classList.add("gz-busy");
+ GZ_VAL=minP||14;
  gzShow(label,GZ_VAL);
  GZ_TIMER=setInterval(()=>{
   if(GZ_VAL<(maxP||88)){
@@ -1099,19 +1117,24 @@ function gzTick(label,minP,maxP){
    if(fill)fill.style.width=GZ_VAL+"%";
    if(tag)tag.textContent=Math.round(GZ_VAL)+"%";
   }
- },260);
+ },250);
 }
 function gzDone(label){
  clearInterval(GZ_TIMER);
+ const mySeq=GZ_SEQ;
+ GZ_RUNNING=false;
+ document.body.classList.remove("gz-busy");
  GZ_VAL=100;
  gzShow(label||"Done!",100);
  setTimeout(()=>{
   const bar=$("gzbar");
-  if(bar&&GZ_VAL===100)bar.classList.remove("show");
- },1600);
+  if(bar&&mySeq===GZ_SEQ&&!GZ_RUNNING)bar.classList.remove("show");
+ },1400);
 }
 function gzHide(){
  clearInterval(GZ_TIMER);
+ GZ_RUNNING=false;
+ document.body.classList.remove("gz-busy");
  const bar=$("gzbar");
  if(bar)bar.classList.remove("show");
 }
@@ -1212,7 +1235,7 @@ function loadLogo(){
  try{
   const raw=localStorage.getItem(LOGO_STORAGE_KEY);
   if(raw){
-   const parsed=JSON.parse(raw);
+   const parsed=safeJSONParse(raw);
    if(parsed&&typeof parsed.url==="string"&&parsed.url.startsWith("data:image/png;base64,")){
     return{url:parsed.url,w:parsed.w||DEFAULT_LOGO.w,h:parsed.h||DEFAULT_LOGO.h,custom:true};
    }
@@ -1365,7 +1388,7 @@ async function askAI(prompt,tier){
     if(r.status===404)continue;
     const j=await r.json().catch(()=>null);
     if(j&&j.geminiRateLimited){
-     GEMINI_COOLDOWN_UNTIL=Date.now()+30*60*1000;
+     GEMINI_COOLDOWN_UNTIL=Date.now()+3*60*1000;
     }
     const arr=j&&j.data?extractArray(j.data):null;
     if(r.ok&&j&&j.ok&&arr){
@@ -1574,13 +1597,14 @@ function makePDF(){
  for(let p=1;p<=N;p++){d.setPage(p);d.setFont("times","normal");d.setFontSize(8);d.setTextColor(0);T(`Page ${p} of ${N}`,W/2,M+H-3,{align:"center"});if(p===1||p===N){d.setFont("times","bold");d.setFontSize(10);T("Course Teacher",M+4,M+H-4);T("HOD",M+CW-4,M+H-4,{align:"right"})}}
  return d;
 }
-$("pdf").onclick=async()=>{ gzTick("Building Criterion 03 PDF…",25,92);
+$("pdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  if(!S)return;const m=$("msg");
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Check your internet and reload.";return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Check your internet and reload.";gzHide();return}
  try{
   const d=makePDF(),fn=san(`CO-PO-PSO_${S.code||S.name||"course"}_${S.cls}_Sem${S.sem}`).replace(/[^\w\-]+/g,"_")+".pdf";
-  d.save(fn);m.textContent="PDF downloaded."; gzDone("Lesson Plans PDF ready"); gzDone("Criterion 03 PDF ready");
- }catch(e){m.textContent="PDF could not be saved: "+(e.message||e.code||"error")}
+  d.save(fn);m.textContent="PDF downloaded.";gzDone("Criterion 03 PDF ready");
+ }catch(e){m.textContent="PDF could not be saved: "+(e.message||e.code||"error");gzHide()}
 };
 
 const COURSES={"311302": ["Basic Mathematics (BMS)", 1], "311303": ["Communication Skills (English) (ENG)", 1], "311305": ["Basic Science (Physics & Chemistry) (BSC)", 1], "311001": ["Fundamentals of ICT (ICT)", 1], "311003": ["Yoga and Meditation (YAM)", 1], "311006": ["Engineering Graphics (Civil, Electrical, Mechanical and allied branches) (EGR)", 1], "311010": ["Civil Engineering Workshop (CEW)", 1], "312301": ["Applied Mathematics (AMS)", 2], "312308": ["Applied Science (Applied Physics / Applied Chemistry) (ASC)", 2], "312312": ["Engineering Mechanics (EGM)", 2], "312338": ["Building Material and Construction (BMC)", 2], "312339": ["Surveying (SUY)", 2], "312002": ["Professional Communication (PCO)", 2], "312003": ["Social and Life Skills (SFS)", 2], "313308": ["Strength of Materials", 3], "313321": ["Advanced Surveying", 3], "313322": ["Concrete Technology", 3], "313323": ["Highway Engineering", 3], "314301": ["Environmental Education and Sustainability", 4], "314303": ["Hydraulics", 4], "314312": ["Railway, Bridge and Tunnel Engineering", 4], "314313": ["Estimating, Costing and Valuation", 4], "314314": ["Water and Wastewater Engineering", 4], "314315": ["Geotechnical Engineering", 4], "315313": ["Theory of Structure (TOS)", 5], "315314": ["Water Resource Engineering (WRE)", 5], "315315": ["Emerging Trends in Civil Engineering (ETC)", 5], "315301": ["Management (MAN)", 5], "315002": ["Entrepreneurship Development and Startups (ENDS)", 5], "315003": ["Seminar and Project Initiation Course (SPI)", 5], "315004": ["Internship (12 Weeks) (ITR)", 5], "315316": ["Energy Conservation & Green Building (ECG)", 5], "315317": ["Precast & Prestressed Concrete Structures (PPC)", 5], "315318": ["Road Traffic Engineering (TEN)", 5], "316307": ["Contracts and Billing (CAB)", 6], "316308": ["Design of RCC and Steel Structure (DRS)", 6], "316309": ["Maintenance and Repair of Structure (MRS)", 6], "316004": ["Capstone Project (CPP)", 6], "316310": ["Building Services (BSE)", 6], "316311": ["Earthquake Resistance Building (ERB)", 6], "316312": ["Solid Waste Management (SWM)", 6]};
@@ -2108,13 +2132,14 @@ function makeLP(L,ay,k){
    y+=r.h});
   d.setFont("helvetica","bold");d.setFontSize(10);d.text("Course Teacher",X0,275);d.text("HOD",150,275)});
  return d}
-$("lpdl").onclick=async()=>{ gzTick("Rendering Lesson Plans PDF…",25,92);
+$("lpdl").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("lpmsg"),k=kcourse();
- if(!LP||!k){m.textContent="Please generate the lesson plans first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!LP||!k){m.textContent="Please generate the lesson plans first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{const ay=$("lpyear").value.trim()||$("ayear").value.trim(),d=makeLP(LP,ay,k),fn=`LessonPlans_${k.code}_${ay}.pdf`;
-  d.save(fn);m.textContent="PDF downloaded."}
- catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}};
+  d.save(fn);m.textContent="PDF downloaded.";gzDone("Lesson Plans PDF ready")}
+ catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}};
 function parseTlo(t){const o={};t=(t||"").replace(/\r/g,"");
  const inl=[...t.replace(/\n/g," ").matchAll(/TLO\s*(\d{1,2}\.\d{1,2})\s*[:.\-–]?\s*(.*?)(?=TLO\s*\d{1,2}\.\d{1,2}|$)/gis)];
  if(inl.length>=2){inl.forEach(m=>o[m[1]]=m[2].trim());return o}
@@ -2445,12 +2470,15 @@ $("asnsolgen").onclick=async()=>{
  const m=$("asnmsg"),k=kcourse();
  if(!k||!ASN.length){m.textContent="Generate the unit assignments first.";return}
  $("asnsolgen").disabled=true;$("asngen").disabled=true;
+ gzTick(`Generating model solutions (0 of ${ASN.length})…`,12,92);
  let usedEngine="";
  try{
   for(let ai=0;ai<ASN.length;ai++){
    const a=ASN[ai];
    if(ai>0)await sleep(1000);
-   m.textContent=`Generating model solutions for Assignment ${p2(a.no)} (${a.title})… ${ai+1} of ${ASN.length}`;
+   const smsg=`Generating model solutions for Assignment ${p2(a.no)} (${a.title})… ${ai+1} of ${ASN.length}`;
+   m.textContent=smsg;
+   gzShow(smsg,Math.min(92,12+(ai/Math.max(1,ASN.length))*80));
    const qList=a.qs.map((q,i)=>`Q${i+1} (${q.marks} Marks, ${q.bloom}): ${q.text}`).join("\n");
    const prompt=`You are an experienced MSBTE diploma engineering teacher at Trinity Polytechnic, Pune.
 Course: ${k.name} (${k.code}), Semester ${ROM[k.sem-1]}, Unit ${a.no}: ${a.title}.
@@ -2481,8 +2509,10 @@ Reply with ONLY a JSON array of objects, one per question, like:
   }
   renderASN();saveDraft();
   m.textContent=`Model solutions generated for all ${ASN.length} unit(s)${usedEngine?" via "+usedEngine:""}. Review/edit below or download the Solutions PDF.`;
+  gzDone("Model solutions ready");
  }catch(e){
   m.textContent="Could not finish generating solutions. Please try again.";
+  gzHide();
  }finally{
   $("asnsolgen").disabled=false;$("asngen").disabled=false;
  }
@@ -2693,23 +2723,25 @@ function makeAssignSolPDF(list,k){
  return d;
 }
 
-$("asnpdf").onclick=async()=>{ gzTick("Rendering Assignments PDF…",25,92);
+$("asnpdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("asnmsg"),k=kcourse();
- if(!ASN.length||!k){m.textContent="Please generate the assignments first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!ASN.length||!k){m.textContent="Please generate the assignments first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{
   const d=makeAssignPDF(ASN,k),fn=san(`Assignments_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
   d.save(fn);m.textContent="Assignments PDF downloaded (ready to print)."; gzDone("Assignments PDF ready");
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
 };
-$("asnsolpdf").onclick=async()=>{ gzTick("Rendering Solutions PDF…",25,92);
+$("asnsolpdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("asnmsg"),k=kcourse();
- if(!ASN.length||!k){m.textContent="Please generate the assignments and solutions first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!ASN.length||!k){m.textContent="Please generate the assignments and solutions first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{
   const d=makeAssignSolPDF(ASN,k),fn=san(`Assignment_Solutions_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
   d.save(fn);m.textContent="Assignment Solutions PDF downloaded."; gzDone("Solutions PDF ready");
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
 };
 
 /* ---------- Differentiated Assignments (Bright / Average / Weak) ---------- */
@@ -3087,40 +3119,47 @@ $("difsolregen").onclick=async()=>{
  const m=$("difmsg"),k=kcourse();
  if(!k||!DIF_ASN.length){m.textContent="Generate differentiated assignments first.";return}
  $("difsolregen").disabled=true;$("difgen").disabled=true;
+ gzTick(`Regenerating model solutions (0 of ${DIF_ASN.length})…`,12,92);
  try{
   for(let i=0;i<DIF_ASN.length;i++){
    const a=DIF_ASN[i];
    const meta=DIF_META[a.cat]||DIF_META.average;
    if(i>0)await sleep(900);
-   m.textContent=`Regenerating solutions for Unit ${p2(a.no)} (${meta.label})… ${i+1} of ${DIF_ASN.length}`;
+   const rmsg=`Regenerating solutions for Unit ${p2(a.no)} (${meta.label})… ${i+1} of ${DIF_ASN.length}`;
+   m.textContent=rmsg;
+   gzShow(rmsg,Math.min(92,12+(i/Math.max(1,DIF_ASN.length))*80));
    await generateSolutionsForItem(a,k);
   }
   renderDIF();saveDraft();
   m.textContent="All model solutions updated.";
+  gzDone("Model solutions updated");
  }catch(e){
   m.textContent="Could not regenerate all solutions. Please try again.";
+  gzHide();
  }finally{
   $("difsolregen").disabled=false;$("difgen").disabled=false;
  }
 };
 
-$("difpdf").onclick=async()=>{ gzTick("Rendering Differentiated Assignments PDF…",25,92);
+$("difpdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("difmsg"),k=kcourse();
- if(!DIF_ASN.length||!k){m.textContent="Please generate differentiated assignments first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!DIF_ASN.length||!k){m.textContent="Please generate differentiated assignments first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{
   const d=makeAssignPDF(DIF_ASN,k),fn=san(`Differentiated_Assignments_Bright_Avg_Weak_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
   d.save(fn);m.textContent="Combined Assignments PDF (Bright, Average & Weak) downloaded."; gzDone("Differentiated Assignments PDF ready");
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
 };
-$("difsolpdf").onclick=async()=>{ gzTick("Rendering Differentiated Solutions PDF…",25,92);
+$("difsolpdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("difmsg"),k=kcourse();
- if(!DIF_ASN.length||!k){m.textContent="Please generate differentiated assignments first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!DIF_ASN.length||!k){m.textContent="Please generate differentiated assignments first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{
   const d=makeAssignSolPDF(DIF_ASN,k),fn=san(`Differentiated_Solutions_Bright_Avg_Weak_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
   d.save(fn);m.textContent="Combined Model Solutions PDF (Bright, Average & Weak) downloaded."; gzDone("Differentiated Solutions PDF ready");
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
 };
 $("difcatdl").onclick=e=>{
  const b=e.target.closest(".dif-dl-one");if(!b)return;
@@ -3368,17 +3407,22 @@ $("ctsolregen").onclick=async()=>{
  const m=$("ctmsg"),k=kcourse();
  if(!k||!CT_LIST.length){m.textContent="Generate Class Tests first.";return}
  $("ctsolregen").disabled=true;$("ctgen").disabled=true;
+ gzTick(`Regenerating Class Test solutions (0 of ${CT_LIST.length})…`,12,92);
  try{
   for(let i=0;i<CT_LIST.length;i++){
    const item=CT_LIST[i];
    if(i>0)await sleep(900);
-   m.textContent=`Regenerating solutions for Class Test ${item.no}… ${i+1} of ${CT_LIST.length}`;
+   const crmsg=`Regenerating solutions for Class Test ${item.no}… ${i+1} of ${CT_LIST.length}`;
+   m.textContent=crmsg;
+   gzShow(crmsg,Math.min(92,12+(i/Math.max(1,CT_LIST.length))*80));
    await generateClassTestSolutions(item,k);
   }
   renderCT();saveDraft();
   m.textContent="All Class Test model solutions updated.";
+  gzDone("Class Test solutions updated");
  }catch(e){
   m.textContent="Could not regenerate all solutions. Please try again.";
+  gzHide();
  }finally{
   $("ctsolregen").disabled=false;$("ctgen").disabled=false;
  }
@@ -3607,25 +3651,27 @@ function makeClassTestSolPDF(list,k){
  return d;
 }
 
-$("ctpdf").onclick=async()=>{ gzTick("Rendering Class Tests PDF…",25,92);
+$("ctpdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("ctmsg"),k=kcourse();
- if(!CT_LIST.length||!k){m.textContent="Please generate the Class Tests first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!CT_LIST.length||!k){m.textContent="Please generate the Class Tests first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{
   const ay=$("ayear").value.trim()||"2026-27";
   const d=makeClassTestPDF(CT_LIST,k),fn=san(`Class_Tests_${k.code}_${ay}.pdf`).replace(/[^\w\-.]+/g,"_");
   d.save(fn);m.textContent="All Unit Class Tests PDF downloaded (ready to print)."; gzDone("Class Tests PDF ready");
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
 };
-$("ctsolpdf").onclick=async()=>{ gzTick("Rendering Class Test Solutions PDF…",25,92);
+$("ctsolpdf").onclick=async()=>{
+ gzTick("Generating PDF…",22,92);
  const m=$("ctmsg"),k=kcourse();
- if(!CT_LIST.length||!k){m.textContent="Please generate the Class Tests and solutions first.";return}
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!CT_LIST.length||!k){m.textContent="Please generate the Class Tests and solutions first.";gzHide();return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  try{
   const ay=$("ayear").value.trim()||"2026-27";
   const d=makeClassTestSolPDF(CT_LIST,k),fn=san(`Class_Test_Solutions_${k.code}_${ay}.pdf`).replace(/[^\w\-.]+/g,"_");
   d.save(fn);m.textContent="All Class Test Model Solutions PDF downloaded."; gzDone("Class Test Solutions PDF ready");
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
 };
 
 const ayCalc=d=>{const y=d.getFullYear();return d.getMonth()>=5?y+"-"+String(y+1).slice(2):(y-1)+"-"+String(y).slice(2)};
@@ -3734,7 +3780,7 @@ function saveDraft(){
 function loadDraft(){
  try{
   const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;
-  const st=JSON.parse(raw);
+  const st=safeJSONParse(raw);if(!st||typeof st!=="object")return;
   if(st.kcode)$("kcode").value=st.kcode;
   if(st.kcname)$("kcname").value=st.kcname;
   if(st.kcsem)$("kcsem").value=st.kcsem;
@@ -3840,6 +3886,8 @@ $("resetall").onclick=()=>{
  }
 };
 
+window.addEventListener("error",()=>{if(typeof gzHide==="function")gzHide()});
+window.addEventListener("unhandledrejection",()=>{if(typeof gzHide==="function")gzHide()});
 loadDraft();
 syncShared();
 showTab(0);
