@@ -426,6 +426,128 @@ details[open] summary{margin-bottom:8px;color:var(--ac)}
 .fbtn{background:var(--card-sub);color:var(--mu);border:1px solid var(--bd-strong);padding:6px 12px;font-size:12.5px;border-radius:999px;box-shadow:none}
 .fbtn.on{background:var(--ac);color:var(--act);border-color:transparent}
 
+/* Gen-Z / Modern Gradient Kinetic Status Bar */
+@keyframes gzShimmer{
+ 0%{background-position:200% 0}
+ 100%{background-position:-200% 0}
+}
+@keyframes gzPulseDot{
+ 0%,100%{transform:scale(1);opacity:1}
+ 50%{transform:scale(1.35);opacity:.65}
+}
+@keyframes gzFloatIn{
+ from{opacity:0;transform:translateY(10px) scale(0.985)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+.gz-bar-wrap{
+ position:fixed;
+ left:50%;
+ bottom:18px;
+ transform:translateX(-50%);
+ z-index:90;
+ width:min(540px,calc(100vw - 28px));
+ background:rgba(15,23,42,0.88);
+ color:#f8fafc;
+ border:1px solid rgba(45,212,191,0.38);
+ border-radius:16px;
+ padding:12px 16px;
+ box-shadow:0 16px 40px -8px rgba(2,6,23,0.55), 0 0 0 1px rgba(255,255,255,0.06) inset;
+ backdrop-filter:blur(16px);
+ -webkit-backdrop-filter:blur(16px);
+ display:none;
+ animation:gzFloatIn .22s cubic-bezier(.22,1,.36,1);
+}
+.gz-bar-wrap.show{display:block}
+.gz-bar-top{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ font-size:12.5px;
+ font-weight:600;
+ margin-bottom:8px;
+}
+.gz-bar-label{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ min-width:0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.gz-live-dot{
+ width:9px;
+ height:9px;
+ border-radius:999px;
+ background:linear-gradient(135deg,#2dd4bf,#38bdf8,#a855f7);
+ animation:gzPulseDot 1.15s ease-in-out infinite;
+ flex-shrink:0;
+}
+.gz-pct{
+ font-variant-numeric:tabular-nums;
+ font-size:11.5px;
+ font-weight:700;
+ padding:2px 8px;
+ border-radius:999px;
+ background:rgba(45,212,191,0.16);
+ color:#5eead4;
+ border:1px solid rgba(45,212,191,0.35);
+ flex-shrink:0;
+}
+.gz-track{
+ width:100%;
+ height:8px;
+ border-radius:999px;
+ background:rgba(148,163,184,0.22);
+ overflow:hidden;
+ position:relative;
+}
+.gz-fill{
+ height:100%;
+ width:28%;
+ border-radius:999px;
+ background:linear-gradient(90deg,#0d9488,#2dd4bf,#38bdf8,#a855f7,#2dd4bf);
+ background-size:220% 100%;
+ animation:gzShimmer 1.6s linear infinite;
+ transition:width .32s cubic-bezier(.22,1,.36,1);
+}
+.gz-inline-bar{
+ margin-top:10px;
+ padding:10px 12px;
+ border-radius:12px;
+ background:var(--card-sub);
+ border:1px solid var(--ac-border);
+ display:none;
+}
+.gz-inline-bar.show{display:block}
+.gz-inline-top{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+ font-size:12px;
+ font-weight:600;
+ color:var(--tx);
+ margin-bottom:6px;
+}
+.gz-inline-track{
+ width:100%;
+ height:6px;
+ border-radius:999px;
+ background:var(--bd);
+ overflow:hidden;
+}
+.gz-inline-fill{
+ height:100%;
+ width:35%;
+ border-radius:999px;
+ background:linear-gradient(90deg,#0d9488,#2dd4bf,#38bdf8,#a855f7,#2dd4bf);
+ background-size:220% 100%;
+ animation:gzShimmer 1.5s linear infinite;
+ transition:width .3s ease;
+}
+
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mu2);flex-shrink:0}
 .dot.ok{background:var(--good);box-shadow:0 0 0 3px rgba(5,150,105,0.2)}
 .dot.warn{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,0.2)}
@@ -793,6 +915,13 @@ PSO2: Construction, Execution and Maintenance: execute civil engineering constru
   <span>Copyright &copy; Amit Shidurkar 2026-27</span>
 </footer>
 
+<div id="gzbar" class="gz-bar-wrap" role="status" aria-live="polite">
+  <div class="gz-bar-top">
+    <div class="gz-bar-label"><span class="gz-live-dot"></span><span id="gztext">Working…</span></div>
+    <span id="gzpct" class="gz-pct">LIVE</span>
+  </div>
+  <div class="gz-track"><div id="gzfill" class="gz-fill"></div></div>
+</div>
 <script>
 /* ---------- Hide Injected Netlify Badge ---------- */
 (function hideNetlifyBadge(){
@@ -845,6 +974,62 @@ let DIF_ASN=[];
 let DIF_FILTER="all";
 let CT_LIST=[];
 const CT_DATES={};
+/* ---------- Gen-Z Modern Live Progress Bar Controller ---------- */
+let GZ_TIMER=null,GZ_VAL=0;
+function gzShow(label,pct){
+ const bar=$("gzbar"),txt=$("gztext"),fill=$("gzfill"),tag=$("gzpct");
+ if(!bar)return;
+ bar.classList.add("show");
+ if(txt)txt.textContent=label||"Processing…";
+ const p=typeof pct==="number"?Math.max(6,Math.min(100,Math.round(pct))):null;
+ if(p!==null){
+  GZ_VAL=p;
+  if(fill)fill.style.width=p+"%";
+  if(tag)tag.textContent=p+"%";
+ }else{
+  if(fill)fill.style.width="42%";
+  if(tag)tag.textContent="LIVE";
+ }
+}
+function gzTick(label,minP,maxP){
+ clearInterval(GZ_TIMER);
+ GZ_VAL=minP||12;
+ gzShow(label,GZ_VAL);
+ GZ_TIMER=setInterval(()=>{
+  if(GZ_VAL<(maxP||88)){
+   GZ_VAL=Math.min(maxP||88,GZ_VAL+Math.max(1.5,(92-GZ_VAL)*0.09));
+   const fill=$("gzfill"),tag=$("gzpct");
+   if(fill)fill.style.width=GZ_VAL+"%";
+   if(tag)tag.textContent=Math.round(GZ_VAL)+"%";
+  }
+ },260);
+}
+function gzDone(label){
+ clearInterval(GZ_TIMER);
+ GZ_VAL=100;
+ gzShow(label||"Done!",100);
+ setTimeout(()=>{
+  const bar=$("gzbar");
+  if(bar&&GZ_VAL===100)bar.classList.remove("show");
+ },1600);
+}
+function gzHide(){
+ clearInterval(GZ_TIMER);
+ const bar=$("gzbar");
+ if(bar)bar.classList.remove("show");
+}
+async function runWithStatusBar(startLabel,fn,doneLabel){
+ gzTick(startLabel,14,90);
+ try{
+  const res=await fn();
+  gzDone(doneLabel||(startLabel+" complete"));
+  return res;
+ }catch(e){
+  gzHide();
+  throw e;
+ }
+}
+
 const STEPS=[["p2","1. Course Setup"],["p1","2. CO-PO-PSO Mapping"],["p5","3. K1 & K2 Plans"],["p4","4. Lesson Plans"],["p3","5. K7 Test Analysis"],["p6","6. Assignments"],["p7","7. Bright / Avg / Weak"],["p8","8. Class Tests"]];
 let CUR=0;
 
@@ -965,24 +1150,44 @@ function shared(co,pso){
 }
 function topic(t){let r=t.replace(/^\s*[A-Za-z]+\s+/,"").replace(/[.;]+$/,"");return r.length>90?r.slice(0,87)+"…":r}
 const NOT={PO1:"does not rely on applying fundamental science, mathematics or engineering principles.",PO2:"does not require analysing engineering problems.",PO3:"does not involve designing or developing solutions, systems or components.",PO4:"does not involve using tools, experimentation or testing.",PO5:"does not directly address societal, environmental, safety or ethical aspects.",PO6:"does not involve project management, teamwork or communication.",PO7:"does not specifically require continuous or self-learning."};
+function humanTopic(coText){
+ const cleaned=String(coText||"").trim()
+  .replace(/^(to\s+)?(remember|understand|apply|analyse|analyze|evaluate|create|define|state|list|identify|recall|name|describe|explain|classify|illustrate|interpret|summarize|summarise|discuss|calculate|solve|compute|demonstrate|perform|operate|execute|implement|design|develop|construct|build|prepare|formulate|plan)\s+/i,"")
+  .replace(/[.;]+$/,"").trim();
+ return cleaned||"this topic";
+}
 function just(i,key){
- const lvl=S.map[i][key],co=S.cos[i],n="CO"+(i+1);
- if(!lvl)return `${n} is not mapped to ${key} because this outcome `+(NOT[key]||`does not directly contribute to the competency stated in ${key}.`);
- const h=`${n} is mapped to ${key} at level ${lvl} (${LW[lvl]})`;
+ const lvl=S.map[i][key],co=S.cos[i],n="CO"+(i+1),tp=humanTopic(co);
+ if(!lvl){
+  const noMap={
+   PO1:`Working on ${tp} does not call for new foundational theory beyond basic coursework.`,
+   PO2:`${n} focuses on direct syllabus concepts rather than diagnosing open-ended engineering faults.`,
+   PO3:`${n} centers on understanding and field practice instead of developing a full system design.`,
+   PO4:`${n} does not depend on lab instruments or formal testing setups for ${tp}.`,
+   PO5:`${tp} is taught here from a technical standpoint rather than as a safety or environmental policy issue.`,
+   PO6:`${n} is mainly an individual technical skill rather than a team or project management task.`,
+   PO7:`${n} addresses core curriculum requirements rather than broader self-paced trend tracking.`
+  };
+  return noMap[key]||`${tp} does not directly tie into ${key} in this unit.`;
+ }
+ const tone={3:"clearly supports",2:"fairly connects with",1:"lightly touches"}[lvl]||"relates to";
  if(key.startsWith("PSO")){
   const j=+key.slice(3)-1,sh=shared(co,S.psos[j]);
-  return `${h} because the outcome “${topic(co)}” ${sh.length?`directly relates to ${sh.slice(0,3).join(", ")} stated in ${key}`:`supports the competency stated in ${key}`}.`;
+  if(sh.length){
+   return `In ${S.name||"this course"}, handling ${tp} ${tone} ${key} through practical work around ${sh.slice(0,2).join(" and ")}.`;
+  }
+  return `In ${S.name||"this course"}, handling ${tp} ${tone} ${key} during regular civil engineering coursework.`;
  }
- const v=firstVerb(co),t=topic(co),req=`the outcome requires students to ${v} ${t.charAt(0).toLowerCase()+t.slice(1)}`;
- const T={
- PO1:`${req}, which builds on basic and discipline-specific knowledge of mathematics, science and engineering principles in ${S.name||"this course"}.`,
- PO2:`${req}, which develops the ability to identify and analyze well-defined engineering problems using standard methods.`,
- PO3:`${req}, which helps students design, or assist in designing, solutions, systems and components.`,
- PO4:`${req}, which involves using modern tools and techniques for standard testing, experimentation and measurement.`,
- PO5:`${req}, which requires considering environmental, societal, safety and ethical factors.`,
- PO6:`${req}, which applies management and communication principles when working individually or in a team.`,
- PO7:`${req}, which encourages continuous learning to adapt to technological advancements.`};
- return `${h} because ${T[key]}`;
+ const H={
+  PO1:`Students build practical grounding in ${tp}, which ${tone} core engineering fundamentals.`,
+  PO2:`While working through ${tp}, students practice spotting and sorting out standard problem details (${tone} PO2).`,
+  PO3:`${tp} helps students shape workable technical solutions, giving a ${lvl===3?"strong":lvl===2?"steady":"light"} link to PO3.`,
+  PO4:`Students gain hands-on familiarity with tools and checks tied to ${tp}, which ${tone} PO4.`,
+  PO5:`Addressing ${tp} brings attention to safe, responsible field practice, giving a ${lvl===3?"strong":lvl===2?"steady":"light"} connection to PO5.`,
+  PO6:`Carrying out work around ${tp} encourages organized execution and clear reporting (${tone} PO6).`,
+  PO7:`Exploring ${tp} helps students keep up with practical engineering habits, which ${tone} PO7.`
+ };
+ return H[key]||`${tp} ${tone} ${key} in ${S.name||"this course"}.`;
 }
 function keys(){return PO.map(p=>p[0]).concat(S.psos.map((_,i)=>"PSO"+(i+1)))}
 function genJ(i,k){const id=i+"_"+k;if(!S.ed[id])S.j[id]=just(i,k)}
@@ -1065,7 +1270,7 @@ async function build(){
   S.map.push(m);
   keys().forEach(k=>genJ(i,k));
  });
- applyFixed();render();$("out").style.display="block";$("out").scrollIntoView({behavior:"smooth"});saveDraft();await aiMap();
+ applyFixed();render();$("out").style.display="block";$("out").scrollIntoView({behavior:"smooth"});saveDraft();gzTick("Mapping COs to POs & PSOs…",20,90);await aiMap();gzDone("CO-PO-PSO mapping complete");
 }
 function render(){
  const K=keys();
@@ -1123,7 +1328,7 @@ Follow this method strictly:
 4. Give PO5, PO6, PO7 only when the CO content clearly involves safety/environment/ethics/standards (PO5), planning/estimating/management/teamwork/communication (PO6), or self-learning/new technology (PO7). Never add them by default.
 5. Be precise and conservative: a CO usually correlates with 2 to 4 POs. Never fill every column and never inflate levels.
 6. Map a PSO only when the CO content contributes directly to that PSO statement.
-7. Write a justification for EVERY PO and EVERY PSO, mapped or not. Style: one concise sentence (max 30 words) specific to the CO content, like: Identifying road classifications requires a moderate application of fundamental civil engineering terminology. State the strength (strong, moderate or slight) for mapped items. For an unmapped item write one sentence saying why this CO has no direct correlation with it.
+7. Write a justification for EVERY PO and EVERY PSO, mapped or not. Sound like a real, thoughtful civil engineering teacher writing brief faculty notes in plain, natural Indian English—avoid stiff AI phrasing, robotic templates, or repeating "mapped to POx at level y" or "no direct correlation". Keep each note to one natural sentence (under 24 words) grounded in what students actually do with the CO topic.
 Reply with ONLY a JSON array, one object per CO, like:
 [{"co":1,"bloom":"Understand","levels":{"PO1":3,"PO2":1,"PSO1":2},"just":{"PO1":"...","PO2":"...","PO3":"...","PO4":"...","PO5":"...","PO6":"...","PO7":"...","PSO1":"..."}}]
 "levels" lists only mapped items; "just" must have a key for every PO (PO1 to PO7) and every PSO.`;
@@ -1215,12 +1420,12 @@ function makePDF(){
  for(let p=1;p<=N;p++){d.setPage(p);d.setFont("times","normal");d.setFontSize(8);d.setTextColor(0);T(`Page ${p} of ${N}`,W/2,M+H-3,{align:"center"});if(p===1||p===N){d.setFont("times","bold");d.setFontSize(10);T("Course Teacher",M+4,M+H-4);T("HOD",M+CW-4,M+H-4,{align:"right"})}}
  return d;
 }
-$("pdf").onclick=()=>{
+$("pdf").onclick=async()=>{ gzTick("Building Criterion 03 PDF…",25,92);
  if(!S)return;const m=$("msg");
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Check your internet and reload.";return}
  try{
   const d=makePDF(),fn=san(`CO-PO-PSO_${S.code||S.name||"course"}_${S.cls}_Sem${S.sem}`).replace(/[^\w\-]+/g,"_")+".pdf";
-  d.save(fn);m.textContent="PDF downloaded.";
+  d.save(fn);m.textContent="PDF downloaded."; gzDone("Lesson Plans PDF ready"); gzDone("Criterion 03 PDF ready");
  }catch(e){m.textContent="PDF could not be saved: "+(e.message||e.code||"error")}
 };
 
@@ -1274,7 +1479,36 @@ function updateCourseUI(){
 $("kcode").oninput=updateCourseUI;
 
 $("klec").innerHTML=[1,2,3,4,5].map(n=>`<div><label>${DAYN[n]}</label><select class="kl" data-d="${n}"><option value="0">No lecture</option><option value="1">1 lecture</option><option value="2">2 lectures</option><option value="3">3 lectures</option></select></div>`).join("");
-["A","B","C","D"].forEach((b,i)=>{const r=document.createElement("div");r.className="cobox";r.innerHTML=`<label style="font-weight:500;margin:0;display:flex;gap:8px;align-items:center;min-width:100px;padding-top:9px;cursor:pointer"><input type="checkbox" class="kb" value="${b}"${i==0?" checked":""}> Batch ${b}</label><select class="kbd" style="width:auto;min-width:150px">${[1,2,3,4,5].map(n=>`<option value="${n}"${n==i+2?" selected":""}>${DAYN[n]}</option>`).join("")}</select>`;$("kbatches").appendChild(r)});
+["A","B","C","D"].forEach((b,i)=>{
+ const r=document.createElement("div");
+ r.className="cobox";
+ r.style.flexWrap="wrap";
+ r.style.alignItems="center";
+ const d1=i+2<=5?i+2:1;
+ r.innerHTML=`<label style="font-weight:500;margin:0;display:flex;gap:8px;align-items:center;min-width:96px;cursor:pointer"><input type="checkbox" class="kb" value="${b}"${i==0?" checked":""}> Batch ${b}</label>`
+  +`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">`
+  +`<span class="note">Slot 1:</span><select class="kbd" style="width:auto;min-width:132px;padding:7px 10px">${[1,2,3,4,5].map(n=>`<option value="${n}"${n==d1?" selected":""}>${DAYN[n]}</option>`).join("")}</select>`
+  +`<label style="font-weight:400;margin:0 0 0 4px;display:inline-flex;gap:5px;align-items:center;font-size:12.5px;cursor:pointer"><input type="checkbox" class="kb2on" data-b="${b}"> 2nd slot/wk</label>`
+  +`<select class="kbd2" style="display:none;width:auto;min-width:132px;padding:7px 10px">${[1,2,3,4,5].map(n=>`<option value="${n}"${n==((d1+1)%5||5)?" selected":""}>${DAYN[n]}</option>`).join("")}</select>`
+  +`</div>`;
+ const chk2=r.querySelector(".kb2on"),sel2=r.querySelector(".kbd2");
+ chk2.onchange=()=>{sel2.style.display=chk2.checked?"inline-block":"none";saveDraft()};
+ $("kbatches").appendChild(r);
+});
+function getActiveBatches(){
+ const names=[...document.querySelectorAll(".kb")].map(x=>x.value);
+ const d1s=[...document.querySelectorAll(".kbd")].map(s=>+s.value);
+ const on2s=[...document.querySelectorAll(".kb2on")].map(c=>c.checked);
+ const d2s=[...document.querySelectorAll(".kbd2")].map(s=>+s.value);
+ const out=[];
+ document.querySelectorAll(".kb").forEach((x,i)=>{
+  if(!x.checked)return;
+  const wds=[d1s[i]];
+  if(on2s[i]&&d2s[i]&&d2s[i]!==d1s[i])wds.push(d2s[i]);
+  out.push({b:names[i],wds,wd:d1s[i],slot2:on2s[i],wd2:d2s[i]});
+ });
+ return out;
+}
 function renderHols(){
  const f=$("kfrom").value,t=$("kto").value,box=$("khl");
  document.querySelectorAll(".kh").forEach(c=>{if(!c.checked)KEEP.add(c.value);else KEEP.delete(c.value)});
@@ -1392,18 +1626,20 @@ function makeK(U,P,ped){
    ct(r.tlo,X[2],y,c[2],h,8,1);ct(r.title,X[3],y,c[3],h,8,0,"l");ct(r._f,X[4],y,c[4],h,8);ct(r._t,X[5],y,c[5],h,8);ct(r.ped,X[8],y,c[8],h,7);y+=h});
   close()});
  sign();
- const bs=[...document.querySelectorAll(".kb")].map((x,i)=>({b:x.value,on:x.checked,wd:+document.querySelectorAll(".kbd")[i].value})).filter(b=>b.on);
+ const bs=getActiveBatches();
  if(P.length&&bs.length){
   const q=[14,90,80,24,24,24,25],Q=[M];q.forEach((w,i)=>Q.push(Q[i]+w));
   bs.forEach(b=>{
-   const S2=slotList({[b.wd]:1},from,to,skip);
-   if(S2.length<P.length)warn.push(`Batch ${b.b}: only ${S2.length} ${DAYN[b.wd]} dates for ${P.length} practicals. The last ${P.length-S2.length} have no planned date.`);
+   const wMap={};b.wds.forEach(wd=>{wMap[wd]=1});
+   const S2=slotList(wMap,from,to,skip);
+   const dayLbl=b.wds.map(wd=>DAYN[wd]).join(" & ");
+   if(S2.length<P.length)warn.push(`Batch ${b.b}: only ${S2.length} ${dayLbl} lab slot(s) for ${P.length} practicals. The last ${P.length-S2.length} have no planned date.`);
    const head2=()=>{
     d.setFont("times","bold");d.setFontSize(9);d.text("For AICTE Diploma Engineering Courses wef - 2023-24",M,M+4);d.text(`K2-${b.b} (PRACT)`,W-M,M+4,{align:"right"});
     d.setFontSize(12);d.text("Maharashtra State Board of Technical Education",W/2,M+11,{align:"center"});
     d.setFontSize(11);d.text("LABORATORY PRACTICAL PLANNING",W/2,M+17,{align:"center"});
     d.setFontSize(9.5);d.text("Institute Name: Trinity Polytechnic",M,M+25);d.text("Academic Year: "+ay,M,M+30);
-    d.text("Programme:  CE",M,M+35);d.text("Course: "+san(k.name).toUpperCase(),M+150,M+35);d.text("Semester: "+ORD[k.sem-1],M,M+40);d.text("Batch: "+b.b,M+150,M+40);
+    d.text("Programme:  CE",M,M+35);d.text("Course: "+san(k.name).toUpperCase(),M+150,M+35);d.text("Semester: "+ORD[k.sem-1],M,M+40);d.text(`Batch: ${b.b} (${b.wds.map(wd=>DAYN[wd].slice(0,3)).join("/")})`,M+150,M+40);
     y=M+43;d.setLineWidth(.3);
     ["Sr.No.","LLO","Practical Title / Tutorial Title","Planned Date","Performance Date","Remarks","Related self-learning (if any)"].forEach((t,i)=>{d.rect(Q[i],y,q[i],12);ct(t,Q[i],y,q[i],12,8,1)});y+=12};
    d.addPage("a4","l");head2();
@@ -1415,7 +1651,7 @@ function makeK(U,P,ped){
    sign()})
  }else if(!P.length)warn.push("No practicals were entered, so K2 was not created.");
  return{d,warn,k,ay,Ls}}
-$("kpdf").onclick=async()=>{
+$("kpdf").onclick=async()=>{ gzTick("Preparing K1 + K2 schedule PDF…",18,92);
  const m=$("kmsg");m.textContent="";const k=kcourse();
  if(!k){m.textContent="Please enter a valid course code (and course name if custom) in Step 1.";return}
  if(!$("kfrom").value||!$("kto").value||pd($("kto").value)<pd($("kfrom").value)){m.textContent="Please set a valid From and To date.";return}
@@ -1428,7 +1664,7 @@ $("kpdf").onclick=async()=>{
   let ped=null;const opts=[...document.querySelectorAll(".kp")].filter(c=>c.checked).map(c=>c.value);
   if($("kaiped").checked&&opts.length){m.textContent="AI is choosing teaching methods…";ped=await aiPed(U.flatMap(u=>u.rows),opts)}
   m.textContent="";const r=makeK(U,P,ped),fn=`K1-K2_${r.k.code}_${r.ay}.pdf`;
-  r.d.save(fn);
+  r.d.save(fn); gzDone("K1 + K2 PDF ready");
   m.textContent=`PDF downloaded. ${r.Ls.length} lecture dates were available (public holidays, Saturdays and Sundays excluded).`+(r.warn.length?" Please note: "+r.warn.join(" "):"")
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
  finally{$("kpdf").disabled=false}
@@ -1563,7 +1799,7 @@ function k7pdf(ids){
  try{const d=makeK7(ids),fn=`K7_${$("k7code").value.trim()}_Test${ids.join("-")}.pdf`;
   d.save(fn);m.textContent="PDF downloaded."}
  catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}}
-$("k7d1").onclick=()=>k7pdf([1]);$("k7d2").onclick=()=>k7pdf([2]);$("k7db").onclick=()=>k7pdf([1,2]);
+$("k7d1").onclick=async()=>{ await runWithStatusBar("Generating K7 Unit Test 1 PDF",()=>k7pdf([1]),"K7 Unit Test 1 PDF ready"); };$("k7d2").onclick=async()=>{ await runWithStatusBar("Generating K7 Unit Test 2 PDF",()=>k7pdf([2]),"K7 Unit Test 2 PDF ready"); };$("k7db").onclick=async()=>{ await runWithStatusBar("Generating Combined K7 PDF",()=>k7pdf([1,2]),"Combined K7 PDF ready"); };
 
 function assignUnit(u){
  const R=u.rows,r=R.length,n=u.lec;
@@ -1636,7 +1872,7 @@ $("lpgen").onclick=async()=>{
   m.textContent="Preparing TLO statements with AI…";const okT=await fillTLOs(U,k.name);
   all.forEach(l=>{l.rows.forEach(r=>{r.tloText=(l.u.tlos&&l.u.tlos[tkey(r.tlo)])||TLOT[l.u.no+"|"+r.tlo]||topicOnly(r.title)});
    l.req=[...new Set(l.rows.flatMap(r=>mapPed(pedOf[l.u.no+"|"+r.tlo])))].slice(0,3);if(!l.req.length)l.req=[LPM[0]]});
-  const{bad:badL,lastEngine}=await genContent(L,all,k.name,(i,n,eng)=>{m.textContent=`Writing lesson plans${eng?" via "+eng:""}… ${Math.min(i+3,n)} of ${n}`});
+  const{bad:badL,lastEngine}=await genContent(L,all,k.name,(i,n,eng)=>{const msg=`Writing lesson plans${eng?" via "+eng:""}… ${Math.min(i+3,n)} of ${n}`;m.textContent=msg;gzShow(msg,Math.min(92,15+(i/Math.max(1,n))*75));});gzDone("Lesson plans generated");
   LP=L;renderLP();$("lpdl").disabled=false;saveDraft();
   m.textContent=`${L.length} lesson plans ready${lastEngine?" ("+lastEngine+")":""}. Review or edit below, then download the PDF.`+(okT?"":" The TLO statements could not be drafted by AI, so the topic names were used instead.")+(badL.length?` AI could not finish lecture(s) ${badL.join(", ")}, so simple draft text was used; please edit them.`:"")
  }catch(e){m.textContent="Something went wrong while preparing the lesson plans. Please try again."}
@@ -1694,7 +1930,7 @@ function makeLP(L,ay,k){
    y+=r.h});
   d.setFont("helvetica","bold");d.setFontSize(10);d.text("Course Teacher",X0,275);d.text("HOD",150,275)});
  return d}
-$("lpdl").onclick=()=>{
+$("lpdl").onclick=async()=>{ gzTick("Rendering Lesson Plans PDF…",25,92);
  const m=$("lpmsg"),k=kcourse();
  if(!LP||!k){m.textContent="Please generate the lesson plans first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
@@ -1952,7 +2188,7 @@ $("asngen").onclick=async()=>{
   for(let idx=0;idx<targetUnits.length;idx++){
    const u=targetUnits[idx];
    if(idx>0)await sleep(1000);
-   m.textContent=`Generating Assignment ${p2(u.no)} (${u.title})… ${idx+1} of ${targetUnits.length}`;
+   const amsg=`Generating Assignment ${p2(u.no)} (${u.title})… ${idx+1} of ${targetUnits.length}`;m.textContent=amsg;gzShow(amsg,Math.min(92,10+(idx/Math.max(1,targetUnits.length))*80));
    const syllabusTxt=u.rows.map(r=>`${r.title}${u.tlos&&u.tlos[tkey(r.tlo)]?" ("+u.tlos[tkey(r.tlo)]+")":""}`).join("\n");
    const prompt=`You are an experienced MSBTE diploma engineering faculty member at Trinity Polytechnic, Pune.
 Create an academic assignment for:
@@ -2019,7 +2255,7 @@ Reply with ONLY a JSON array of ${qCnt} objects like:
    ASN=[...byNo.values()].sort((a,b)=>a.no-b.no);
   }
   renderASN();saveDraft();
-  m.textContent=`Generated ${generated.length} unit assignment(s) (${qCnt} questions each)${usedEngine?" via "+usedEngine:""}. Review/edit below, download the PDF, or generate model solutions.`;
+  m.textContent=`Generated ${generated.length} unit assignment(s) (${qCnt} questions each)${usedEngine?" via "+usedEngine:""}. Review/edit below, download the PDF, or generate model solutions.`;gzDone("Assignments ready");
  }catch(e){
   m.textContent="Could not finish generating assignments. Please try again.";
  }finally{
@@ -2179,8 +2415,6 @@ function makeAssignPDF(list,k){
   d.text("Course coordinator",M,y);
   d.text("HOD",W-M,y,{align:"right"});
   y+=8;
-  d.setFont("times","normal");d.setFontSize(10);
-  d.text("Note- Faculty can add more questions according to weightage of unit.",M,y);
  });
  return d;
 }
@@ -2281,22 +2515,22 @@ function makeAssignSolPDF(list,k){
  return d;
 }
 
-$("asnpdf").onclick=()=>{
+$("asnpdf").onclick=async()=>{ gzTick("Rendering Assignments PDF…",25,92);
  const m=$("asnmsg"),k=kcourse();
  if(!ASN.length||!k){m.textContent="Please generate the assignments first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
  try{
   const d=makeAssignPDF(ASN,k),fn=san(`Assignments_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
-  d.save(fn);m.textContent="Assignments PDF downloaded (ready to print).";
+  d.save(fn);m.textContent="Assignments PDF downloaded (ready to print)."; gzDone("Assignments PDF ready");
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
 };
-$("asnsolpdf").onclick=()=>{
+$("asnsolpdf").onclick=async()=>{ gzTick("Rendering Solutions PDF…",25,92);
  const m=$("asnmsg"),k=kcourse();
  if(!ASN.length||!k){m.textContent="Please generate the assignments and solutions first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
  try{
   const d=makeAssignSolPDF(ASN,k),fn=san(`Assignment_Solutions_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
-  d.save(fn);m.textContent="Assignment Solutions PDF downloaded.";
+  d.save(fn);m.textContent="Assignment Solutions PDF downloaded."; gzDone("Solutions PDF ready");
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
 };
 
@@ -2579,7 +2813,7 @@ $("difgen").onclick=async()=>{
     stepNum++;
     const meta=DIF_META[catKey];
     if(stepNum>1)await sleep(900);
-    m.textContent=`[${stepNum}/${totalSteps}] Generating Unit ${p2(u.no)} (${meta.label}) questions…`;
+    const dmsg=`[${stepNum}/${totalSteps}] Generating Unit ${p2(u.no)} (${meta.label}) questions…`;m.textContent=dmsg;gzShow(dmsg,Math.min(92,8+(stepNum/Math.max(1,totalSteps))*84));
 
     const prompt=`You are an experienced MSBTE diploma engineering faculty member at Trinity Polytechnic, Pune.
 Create a unit assignment for:
@@ -2663,7 +2897,7 @@ Reply with ONLY a JSON array of ${qCnt} objects like:
   if(catScope!=="all")DIF_FILTER=catScope;
 
   renderDIF();saveDraft();
-  m.textContent=`Generated ${generated.length} differentiated assignment(s) with automatic model solutions${usedEngine?" via "+usedEngine:""}. Download the PDFs above or edit below.`;
+  m.textContent=`Generated ${generated.length} differentiated assignment(s) with automatic model solutions${usedEngine?" via "+usedEngine:""}. Download the PDFs above or edit below.`;gzDone("Differentiated assignments & solutions ready");
  }catch(e){
   m.textContent="Something went wrong while generating differentiated assignments. Please try again.";
  }finally{
@@ -2692,22 +2926,22 @@ $("difsolregen").onclick=async()=>{
  }
 };
 
-$("difpdf").onclick=()=>{
+$("difpdf").onclick=async()=>{ gzTick("Rendering Differentiated Assignments PDF…",25,92);
  const m=$("difmsg"),k=kcourse();
  if(!DIF_ASN.length||!k){m.textContent="Please generate differentiated assignments first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
  try{
   const d=makeAssignPDF(DIF_ASN,k),fn=san(`Differentiated_Assignments_Bright_Avg_Weak_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
-  d.save(fn);m.textContent="Combined Assignments PDF (Bright, Average & Weak) downloaded.";
+  d.save(fn);m.textContent="Combined Assignments PDF (Bright, Average & Weak) downloaded."; gzDone("Differentiated Assignments PDF ready");
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
 };
-$("difsolpdf").onclick=()=>{
+$("difsolpdf").onclick=async()=>{ gzTick("Rendering Differentiated Solutions PDF…",25,92);
  const m=$("difmsg"),k=kcourse();
  if(!DIF_ASN.length||!k){m.textContent="Please generate differentiated assignments first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
  try{
   const d=makeAssignSolPDF(DIF_ASN,k),fn=san(`Differentiated_Solutions_Bright_Avg_Weak_${k.code}_${$("ayear").value.trim()||"2026-27"}.pdf`).replace(/[^\w\-.]+/g,"_");
-  d.save(fn);m.textContent="Combined Model Solutions PDF (Bright, Average & Weak) downloaded.";
+  d.save(fn);m.textContent="Combined Model Solutions PDF (Bright, Average & Weak) downloaded."; gzDone("Differentiated Solutions PDF ready");
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
 };
 $("difcatdl").onclick=e=>{
@@ -2883,7 +3117,7 @@ $("ctgen").onclick=async()=>{
   for(let idx=0;idx<targetUnits.length;idx++){
    const u=targetUnits[idx];
    if(idx>0)await sleep(900);
-   m.textContent=`[${idx+1}/${targetUnits.length}] Generating Class Test ${u.no} (${u.title})…`;
+   const cmsg=`[${idx+1}/${targetUnits.length}] Generating Class Test ${u.no} (${u.title})…`;m.textContent=cmsg;gzShow(cmsg,Math.min(92,10+(idx/Math.max(1,targetUnits.length))*82));
 
    const syllabusTxt=u.rows.map(r=>`${r.title}${u.tlos&&u.tlos[tkey(r.tlo)]?" ("+u.tlos[tkey(r.tlo)]+")":""}`).join("\n");
    const prompt=`You are an experienced MSBTE diploma engineering faculty member at Trinity Polytechnic, Pune.
@@ -2944,7 +3178,7 @@ Rules:
   CT_LIST=[...byNo.values()].sort((a,b)=>a.no-b.no);
 
   renderCT();saveDraft();
-  m.textContent=`Generated ${generated.length} unit Class Test(s) (10 Marks each: 3×2M + 1×4M) with model solutions${usedEngine?" via "+usedEngine:""}.`;
+  m.textContent=`Generated ${generated.length} unit Class Test(s) (10 Marks each: 3×2M + 1×4M) with model solutions${usedEngine?" via "+usedEngine:""}.`;gzDone("Class tests & solutions ready");
  }catch(e){
   m.textContent="Something went wrong while generating Class Tests. Please try again.";
  }finally{
@@ -3195,24 +3429,24 @@ function makeClassTestSolPDF(list,k){
  return d;
 }
 
-$("ctpdf").onclick=()=>{
+$("ctpdf").onclick=async()=>{ gzTick("Rendering Class Tests PDF…",25,92);
  const m=$("ctmsg"),k=kcourse();
  if(!CT_LIST.length||!k){m.textContent="Please generate the Class Tests first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
  try{
   const ay=$("ayear").value.trim()||"2026-27";
   const d=makeClassTestPDF(CT_LIST,k),fn=san(`Class_Tests_${k.code}_${ay}.pdf`).replace(/[^\w\-.]+/g,"_");
-  d.save(fn);m.textContent="All Unit Class Tests PDF downloaded (ready to print).";
+  d.save(fn);m.textContent="All Unit Class Tests PDF downloaded (ready to print)."; gzDone("Class Tests PDF ready");
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
 };
-$("ctsolpdf").onclick=()=>{
+$("ctsolpdf").onclick=async()=>{ gzTick("Rendering Class Test Solutions PDF…",25,92);
  const m=$("ctmsg"),k=kcourse();
  if(!CT_LIST.length||!k){m.textContent="Please generate the Class Tests and solutions first.";return}
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
  try{
   const ay=$("ayear").value.trim()||"2026-27";
   const d=makeClassTestSolPDF(CT_LIST,k),fn=san(`Class_Test_Solutions_${k.code}_${ay}.pdf`).replace(/[^\w\-.]+/g,"_");
-  d.save(fn);m.textContent="All Class Test Model Solutions PDF downloaded.";
+  d.save(fn);m.textContent="All Class Test Model Solutions PDF downloaded."; gzDone("Class Test Solutions PDF ready");
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
 };
 
@@ -3250,7 +3484,7 @@ function renderSumm(){
  else no("Semester start and end dates are missing.");
  bad?no(bad):ok(`${U.length} unit(s), ${need} lectures in total`);
  const P=[...document.querySelectorAll(".kpr")].filter(c=>c.querySelector(".pt").value.trim()||c.querySelector(".pl").value.trim()).length;
- const bs=[...document.querySelectorAll(".kb")].map((x,i)=>x.checked?`${x.value} (${DAYN[+document.querySelectorAll(".kbd")[i].value]})`:null).filter(Boolean);
+ const bs=getActiveBatches().map(b=>`${b.b} (${b.wds.map(wd=>DAYN[wd].slice(0,3)).join(" & ")}${b.wds.length>1?" · 2x/wk":""})`);
  P?ok(`${P} practical(s), batches: ${bs.join(", ")||"none selected"}`):no("No practicals entered, so K2 will be skipped.");
  box.innerHTML=rows.map(r=>`<p style="margin:6px 0;${r[0]==="⚠"?"color:#d97706;border-color:rgba(217,119,6,0.35)":"color:var(--good);border-color:rgba(5,150,105,0.28)"}">${esc2(r)}</p>`).join("")}
 function showTab(i){
@@ -3283,6 +3517,8 @@ function saveDraft(){
     klec:[...document.querySelectorAll(".kl")].map(s=>s.value),
     kb:[...document.querySelectorAll(".kb")].map(c=>c.checked),
     kbd:[...document.querySelectorAll(".kbd")].map(s=>s.value),
+    kb2on:[...document.querySelectorAll(".kb2on")].map(c=>c.checked),
+    kbd2:[...document.querySelectorAll(".kbd2")].map(s=>s.value),
     kped:[...document.querySelectorAll(".kp")].map(c=>c.checked),
     kaiped:$("kaiped").checked,
     units:[...document.querySelectorAll(".kunit")].map(u=>({
@@ -3333,6 +3569,8 @@ function loadDraft(){
   if(Array.isArray(st.klec))document.querySelectorAll(".kl").forEach((s,i)=>{if(st.klec[i]!=null)s.value=st.klec[i]});
   if(Array.isArray(st.kb))document.querySelectorAll(".kb").forEach((c,i)=>{if(st.kb[i]!=null)c.checked=st.kb[i]});
   if(Array.isArray(st.kbd))document.querySelectorAll(".kbd").forEach((s,i)=>{if(st.kbd[i]!=null)s.value=st.kbd[i]});
+  if(Array.isArray(st.kb2on))document.querySelectorAll(".kb2on").forEach((c,i)=>{if(st.kb2on[i]!=null){c.checked=st.kb2on[i];const s2=document.querySelectorAll(".kbd2")[i];if(s2)s2.style.display=c.checked?"inline-block":"none"}});
+  if(Array.isArray(st.kbd2))document.querySelectorAll(".kbd2").forEach((s,i)=>{if(st.kbd2[i]!=null)s.value=st.kbd2[i]});
   if(Array.isArray(st.kped))document.querySelectorAll(".kp").forEach((c,i)=>{if(st.kped[i]!=null)c.checked=st.kped[i]});
   if(st.kaiped!=null)$("kaiped").checked=st.kaiped;
   if(Array.isArray(st.units)&&st.units.length){
