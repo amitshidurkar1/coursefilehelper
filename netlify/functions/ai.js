@@ -40,7 +40,6 @@ function safeParseJson(rawText) {
 
 function sanitizePrompt(input) {
   if (typeof input !== "string") return "";
-  // Strip null bytes and non-printable control characters except tab/newline/carriage-return
   return input.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").trim();
 }
 
@@ -155,7 +154,6 @@ exports.handler = async (event) => {
   const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
   const groqKey = (process.env.GROQ_API_KEY || "").trim();
 
-  // Same-origin enforcement against cross-site request abuse
   const origin = (event.headers?.origin || event.headers?.Origin || "").trim();
   const host = (event.headers?.host || event.headers?.Host || "").trim();
   if (origin && host) {
@@ -237,7 +235,6 @@ exports.handler = async (event) => {
   let geminiRateLimited = false;
   let lastError = null;
 
-  // 1. FIRST PRIORITY: Google Gemini (2026 GA models)
   if (geminiKey && !skipGemini) {
     const geminiModels =
       tier === "quick"
@@ -267,7 +264,6 @@ exports.handler = async (event) => {
     }
   }
 
-  // 2. SECOND PRIORITY (AUTOMATIC BACKUP): Groq
   if (groqKey) {
     const groqModels =
       tier === "quick"
