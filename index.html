@@ -799,8 +799,31 @@ PSO2: Construction, Execution and Maintenance: execute civil engineering constru
 </div>
 <div id="p5" style="display:none">
 <h1>K1 Teaching Plan &amp; K2 Laboratory Plan</h1>
-<p class="sub">Review the schedule verification below, then export print-ready MSBTE K1 and batch-wise K2 PDF sheets.</p>
+<p class="sub">Review the schedule verification below, add extra dates if teaching days are short (or auto-adjust topics across existing dates with repeated dates), and export print-ready MSBTE K1 and batch-wise K2 PDF sheets.</p>
 <div class="card"><h2>Pre-Flight Schedule Check</h2><div id="ksumm"></div></div>
+<div class="card" id="kextrawrap" style="border-left:4px solid var(--ac)">
+  <h2>Extra Teaching Dates / Short-Date Handling (K1)</h2>
+  <div id="kextrastat" class="note" style="margin-bottom:10px"></div>
+  <div class="grid" style="grid-template-columns:1.2fr 1fr auto;align-items:end;gap:10px">
+    <div>
+      <label for="kextrapick">Pick an extra teaching date (optional)</label>
+      <input type="date" id="kextrapick">
+    </div>
+    <div>
+      <label for="kextracnt">Lectures on that date</label>
+      <select id="kextracnt"><option value="1">1 lecture</option><option value="2">2 lectures</option><option value="3">3 lectures</option></select>
+    </div>
+    <div>
+      <button type="button" class="sec" id="kextraadd">+ Add Extra Date</button>
+    </div>
+  </div>
+  <div style="margin-top:10px">
+    <label for="kextralist" style="font-weight:500">Added extra dates (DD/MM/YYYY, comma-separated — you can also type dates directly or use “x2” for 2 lectures)</label>
+    <input id="kextralist" placeholder="e.g. 17/10/2026, 24/10/2026 x2">
+  </div>
+  <div id="kextrachips" class="row" style="margin-top:8px"></div>
+  <div class="hint" style="margin-top:8px">If teaching dates are still fewer than allotted unit hours and no extra dates are added, K1 automatically fits all topics into the available dates by repeating existing teaching dates on consecutive topics.</div>
+</div>
 <div class="card"><h2>Export K1 &amp; K2 PDF</h2><div class="row" style="margin-top:0"><button id="kpdf">Download K1 + K2 PDF</button></div><div id="kmsg" class="note" style="margin-top:10px"></div></div>
 </div>
 <div id="p3" style="display:none">
@@ -1888,6 +1911,62 @@ Rules:
  return plannedByUnit;
 }
 
+function parseExtraDatesList(){
+ const raw=($("kextralist")?$("kextralist").value:"").replace(/[–—]/g,"-");
+ const out=[];
+ raw.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach(tok=>{
+  const m=tok.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?:\s*[x*]\s*(\d+))?$/i);
+  if(!m)return;
+  const d=new Date(+m[3],+m[2]-1,+m[1]);
+  if(isNaN(d.getTime()))return;
+  const cnt=Math.max(1,Math.min(5,+(m[4]||1)));
+  for(let i=0;i<cnt;i++)out.push(new Date(d.getFullYear(),d.getMonth(),d.getDate()));
+ });
+ return out;
+}
+
+function buildK1DatePool(cnt,from,to,skip){
+ const base=slotList(cnt,from,to,skip);
+ const extras=parseExtraDatesList();
+ const combined=[...base,...extras].sort((a,b)=>a.getTime()-b.getTime());
+ return{base,extras,combined};
+}
+
+function fitDatesToAllottedNeed(availDates,need){
+ if(!availDates.length||need<=0)return{assigned:[],repeatedCount:0};
+ if(availDates.length>=need){
+  return{
+   assigned:availDates.slice(0,need).map(d=>({date:d,repeated:false})),
+   repeatedCount:0
+  };
+ }
+ const m=availDates.length;
+ const basePerDate=Math.floor(need/m);
+ const extraSlots=need%m;
+ const repeatSet=new Set();
+ if(extraSlots>0){
+  for(let r=0;r<extraSlots;r++){
+   const idx=Math.min(m-1,Math.floor(((r+0.5)*m)/extraSlots));
+   repeatSet.add(idx);
+  }
+  let cursor=m-1;
+  while(repeatSet.size<extraSlots&&cursor>=0){
+   repeatSet.add(cursor--);
+  }
+ }
+ const assigned=[];
+ let repeatedCount=0;
+ for(let i=0;i<m;i++){
+  const countForThisDate=basePerDate+(repeatSet.has(i)?1:0);
+  for(let k=0;k<countForThisDate;k++){
+   const isRep=k>0;
+   if(isRep)repeatedCount++;
+   assigned.push({date:availDates[i],repeated:isRep});
+  }
+ }
+ return{assigned,repeatedCount};
+}
+
 function makeK(U,P,ped,aiSplitMap){
  const k=kcourse(),from=pd($("kfrom").value),to=pd($("kto").value),skip=skipSet(),warn=[];
  const ay=$("ayear").value.trim()||(from.getMonth()>=5?from.getFullYear()+"-"+String(from.getFullYear()+1).slice(2):(from.getFullYear()-1)+"-"+String(from.getFullYear()).slice(2));
@@ -1896,9 +1975,9 @@ function makeK(U,P,ped,aiSplitMap){
  const nl=(t,w,sz)=>{d.setFont("times","normal");d.setFontSize(sz);return d.splitTextToSize(san(t),w-2.4).length};
  const sign=()=>{d.setFont("times","bold");d.setFontSize(10);d.text("Course Teacher",M+4,PH-M-3);d.text("HOD",W-M-4,PH-M-3,{align:"right"})};
  const cnt={};document.querySelectorAll(".kl").forEach(s=>cnt[+s.dataset.d]=+s.value);
- const Ls=slotList(cnt,from,to,skip);
+ const pool=buildK1DatePool(cnt,from,to,skip);
+ const Ls=pool.combined;
 
- // Allotted hours per unit (or lecture count if hours not entered) determines exact K1 date & row count for that unit
  const unitPlanSpecs=U.map(u=>{
   const hrsNum=Math.round(+u.hours||0);
   const allotCount=hrsNum>0?hrsNum:Math.max(1,+u.lec||u.rows.length||1);
@@ -1907,17 +1986,22 @@ function makeK(U,P,ped,aiSplitMap){
  });
 
  const need=unitPlanSpecs.reduce((a,sp)=>a+sp.allotCount,0);
- if(Ls.length<need)warn.push(`You need ${need} allotted teaching dates across units but only ${Ls.length} teaching dates are available between ${fd(from)} and ${fd(to)}. The remaining slot(s) have no date; extend the dates or add lecture days.`);
+ const fitted=fitDatesToAllottedNeed(Ls,need);
+ if(fitted.repeatedCount>0){
+  warn.push(`Available teaching dates (${Ls.length}) were fewer than total allotted hours (${need}), so ${fitted.repeatedCount} topic(s) were adjusted onto existing teaching dates by repeating dates.`);
+ }
 
  let p=0,gi=0;
  const opts=[...document.querySelectorAll(".kp")].filter(c=>c.checked).map(c=>c.value);
  const preparedUnits=unitPlanSpecs.map(sp=>{
-  const seg=Ls.slice(p,p+sp.allotCount);
+  const seg=fitted.assigned.slice(p,p+sp.allotCount);
   p+=sp.allotCount;
   const rows=sp.k1Rows.map((kr,idx)=>{
-   const dt=seg[idx]||null;
+   const slot=seg[idx]||null;
+   const dt=slot?slot.date:null;
    const fStr=dt?fd(dt):"";
    const tStr=dt?fd(dt):"";
+   const remarkStr="";
    const pedVal=(ped&&ped[gi])||(opts.length?opts[gi%opts.length]:"");
    PEDMAP[sp.u.no+"|"+kr.tlo+"|"+idx]=pedVal;
    gi++;
@@ -1926,7 +2010,8 @@ function makeK(U,P,ped,aiSplitMap){
     title:kr.title,
     _f:fStr,
     _t:tStr,
-    ped:pedVal
+    ped:pedVal,
+    remark:remarkStr
    };
   });
   return{u:sp.u,rows,allotCount:sp.allotCount};
@@ -1958,8 +2043,7 @@ function makeK(U,P,ped,aiSplitMap){
   const closeUnit=()=>{
    const h=y-unitSegY;if(h<=0)return;
    d.rect(X[0],unitSegY,c[0],h);d.rect(X[1],unitSegY,c[1],h);
-   ct(u.hours!==""?`${u.no}
-(${p2(u.hours)})`:String(u.no),X[0],unitSegY,c[0],h,9,1);
+   ct(u.hours!==""?`${u.no}\n(${p2(u.hours)})`:String(u.no),X[0],unitSegY,c[0],h,9,1);
    ct(u.co,X[1],unitSegY,c[1],h,9,1);
   };
   const brk=h=>{
@@ -1975,7 +2059,6 @@ function makeK(U,P,ped,aiSplitMap){
   const th=Math.max(8,nl(topic,X[10]-X[2],9)*4+3);brk(th+12);
   d.rect(X[2],y,X[10]-X[2],th);ct(topic,X[2],y,X[10]-X[2],th,9,1);y+=th;
 
-  // Group consecutive rows with the same TLO so common TLO cells merge cleanly across those rows
   let i=0;
   while(i<rows.length){
    const curTlo=rows[i].tlo;
@@ -2007,6 +2090,7 @@ function makeK(U,P,ped,aiSplitMap){
     ct(r._f,X[4],y,c[4],h,8);
     ct(r._t,X[5],y,c[5],h,8);
     ct(r.ped,X[8],y,c[8],h,7);
+    
     y+=h;
    });
    closeTlo();
@@ -2045,7 +2129,22 @@ function makeK(U,P,ped,aiSplitMap){
     ct(String(i+1),Q[0],y,q[0],h,8);ct(r.llo,Q[1],y,q[1],h,8,0,"l");ct(r.title,Q[2],y,q[2],h,8,0,"l");ct(S2[i]?fd(S2[i]):"",Q[3],y,q[3],h,8);y+=h});
    sign()})
  }else if(!P.length)warn.push("No practicals were entered, so K2 was not created.");
- return{d,warn,k,ay,Ls}}
+ return{d,warn,k,ay,Ls,fitted,need}}
+
+$("kextraadd").onclick=()=>{
+ const pk=$("kextrapick").value;
+ if(!pk){$("kmsg").textContent="Choose a date first to add as an extra teaching date.";return}
+ const c=Math.max(1,Math.min(5,+$("kextracnt").value||1));
+ const dStr=fd(pd(pk))+(c>1?` x${c}`:"");
+ const cur=$("kextralist").value.trim();
+ $("kextralist").value=cur?`${cur}, ${dStr}`:dStr;
+ $("kextrapick").value="";
+ $("kmsg").textContent="";
+ renderSumm();
+ saveDraft();
+};
+$("kextralist").addEventListener("input",()=>{renderSumm();saveDraft()});
+
 $("kpdf").onclick=async()=>{ gzTick("Preparing K1 + K2 schedule PDF…",18,92);
  const m=$("kmsg");m.textContent="";const k=kcourse();
  if(!k){m.textContent="Please enter a valid course code (and course name if custom) in Step 1.";gzHide();return}
@@ -2054,6 +2153,22 @@ $("kpdf").onclick=async()=>{ gzTick("Preparing K1 + K2 schedule PDF…",18,92);
  const{U,bad}=readUnits();if(bad){m.textContent=bad;gzHide();return}
  const P=[...document.querySelectorAll(".kpr")].map(c=>({title:c.querySelector(".pt").value.trim(),llo:c.querySelector(".pl").value.trim()})).filter(r=>r.title||r.llo);
  if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
+
+ const cnt={};document.querySelectorAll(".kl").forEach(s=>cnt[+s.dataset.d]=+s.value);
+ const pool=buildK1DatePool(cnt,pd($("kfrom").value),pd($("kto").value),skipSet());
+ const need=U.reduce((a,u)=>{const h=Math.round(+u.hours||0);return a+(h>0?h:Math.max(1,+u.lec||u.rows.length||1))},0);
+ if(pool.combined.length<need){
+  const shortBy=need-pool.combined.length;
+  const proceed=confirm(`Date Shortfall Notice:\nYou need ${need} teaching dates across units, but only ${pool.combined.length} date(s) are available (${shortBy} short).\n\n• Click OK to generate K1 right now by adjusting topics across existing dates (repeating dates where needed).\n• Click Cancel to add extra dates in the "Extra Teaching Dates" box above first.`);
+  if(!proceed){
+   gzHide();
+   renderSumm();
+   m.textContent=`Add ${shortBy} extra teaching date(s) in the Extra Teaching Dates box above, or click Download K1 + K2 PDF again and choose OK to auto-adjust topics with repeated dates.`;
+   if($("kextrapick"))$("kextrapick").focus();
+   return;
+  }
+ }
+
  $("kpdf").disabled=true;
  try{
   m.textContent="Dividing unit syllabus across allotted hours with AI…";
@@ -2070,7 +2185,8 @@ $("kpdf").onclick=async()=>{ gzTick("Preparing K1 + K2 schedule PDF…",18,92);
   gzShow("Rendering K1 + K2 PDF…",86);
   const r=makeK(U,P,ped,aiSplitMap),fn=`K1-K2_${r.k.code}_${r.ay}.pdf`;
   r.d.save(fn); gzDone("K1 + K2 PDF ready");
-  m.textContent=`PDF downloaded. ${r.Ls.length} lecture dates were available (public holidays, Saturdays and Sundays excluded).`+(r.warn.length?" Please note: "+r.warn.join(" "):"")
+  renderSumm();
+  m.textContent=`PDF downloaded. ${r.Ls.length} teaching date(s) used for ${r.need} allotted topic row(s).`+(r.warn.length?" "+r.warn.join(" "):"")
  }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
  finally{$("kpdf").disabled=false}
 };
@@ -3901,15 +4017,56 @@ function prefillCOs(){
 }
 function renderSumm(){
  const k=kcourse(),box=$("ksumm"),rows=[],ok=t=>rows.push("✓ "+t),no=t=>rows.push("⚠ "+t);
- if(!k){box.innerHTML='<p class="note">Please enter the course code (and course name if custom) in Step 1.</p>';return}
+ const estat=$("kextrastat"),echips=$("kextrachips");
+ if(!k){
+  box.innerHTML='<p class="note">Please enter the course code (and course name if custom) in Step 1.</p>';
+  if(estat)estat.textContent="";
+  if(echips)echips.innerHTML="";
+  return;
+ }
  ok(`${k.name} (${k.code}), Semester ${ROM[k.sem-1]}`);
  const f=$("kfrom").value,t=$("kto").value,cnt={};document.querySelectorAll(".kl").forEach(x=>cnt[+x.dataset.d]=+x.value);
  const days=[...document.querySelectorAll(".kl")].filter(x=>+x.value>0).map(x=>DAYN[+x.dataset.d].slice(0,3)+" x"+x.value).join(", ");
- const{U,bad}=readUnits(),need=U.reduce((a,u)=>a+u.lec,0);
+ const{U,bad}=readUnits();
+ const need=U.reduce((a,u)=>{const h=Math.round(+u.hours||0);return a+(h>0?h:Math.max(1,+u.lec||u.rows.length||1))},0);
+ const extras=parseExtraDatesList();
+ if(echips){
+  echips.innerHTML=extras.length
+   ?extras.map((d,idx)=>`<span class="pill-badge" style="gap:6px">${fd(d)} <button type="button" class="sec kexrm" data-i="${idx}" style="padding:1px 6px;font-size:11px;border-radius:999px">✕</button></span>`).join("")
+   :'<span class="note">No extra dates added yet.</span>';
+  echips.querySelectorAll(".kexrm").forEach(btn=>{
+   btn.onclick=()=>{
+    const arr=parseExtraDatesList();
+    arr.splice(+btn.dataset.i,1);
+    const grouped=new Map();
+    arr.forEach(d=>{const key=fd(d);grouped.set(key,(grouped.get(key)||0)+1)});
+    $("kextralist").value=[...grouped.entries()].map(([dt,c])=>c>1?`${dt} x${c}`:dt).join(", ");
+    renderSumm();
+    saveDraft();
+   };
+  });
+ }
  if(f&&t&&pd(t)>=pd(f)){ok(`Semester: ${fd(pd(f))} to ${fd(pd(t))}`);
-  if(days){const L=slotList(cnt,pd(f),pd(t),skipSet());(L.length>=need?ok:no)(`Lecture days: ${days}. ${L.length} teaching dates available (public holidays, Saturdays and Sundays excluded), ${need} lectures needed.`)}else no("No lecture days chosen.")}
- else no("Semester start and end dates are missing.");
- bad?no(bad):ok(`${U.length} unit(s), ${need} lectures in total`);
+  if(days){
+   const pool=buildK1DatePool(cnt,pd(f),pd(t),skipSet());
+   const avail=pool.combined.length;
+   const shortBy=Math.max(0,need-avail);
+   if(avail>=need){
+    ok(`Lecture days: ${days}. ${avail} teaching date(s) available (${pool.base.length} regular + ${pool.extras.length} extra; holidays, UT & weekends excluded) for ${need} allotted hour(s).`);
+    if(estat)estat.innerHTML=`<span style="color:var(--good);font-weight:600">✓ Teaching dates are sufficient (${avail} available for ${need} allotted hours).</span>`;
+   }else{
+    no(`Lecture days: ${days}. Only ${avail} teaching date(s) available (${pool.base.length} regular + ${pool.extras.length} extra), short by ${shortBy} date(s) for ${need} allotted hour(s). Add ${shortBy} extra date(s) below or generate K1 directly to auto-repeat existing dates.`);
+    if(estat)estat.innerHTML=`<span style="color:#d97706;font-weight:600">⚠ Short by ${shortBy} teaching date(s) (${avail} available vs ${need} allotted hours). Add extra dates below or leave blank to auto-adjust topics on existing dates with repeated dates.</span>`;
+   }
+  }else{
+   no("No lecture days chosen.");
+   if(estat)estat.textContent="Choose lecture days in Step 1 first.";
+  }
+ }else{
+  no("Semester start and end dates are missing.");
+  if(estat)estat.textContent="Set semester start and end dates in Step 1 first.";
+ }
+ bad?no(bad):ok(`${U.length} unit(s), ${need} allotted K1 row(s) in total`);
  const P=[...document.querySelectorAll(".kpr")].filter(c=>c.querySelector(".pt").value.trim()||c.querySelector(".pl").value.trim()).length;
  const bs=getActiveBatches().map(b=>`${b.b} (${b.wds.map(wd=>DAYN[wd].slice(0,3)).join(" & ")}${b.wds.length>1?" · 2x/wk":""})`);
  P?ok(`${P} practical(s), batches: ${bs.join(", ")||"none selected"}`):no("No practicals entered, so K2 will be skipped.");
@@ -3948,7 +4105,7 @@ function saveDraft(){
    const state={
     kcode:$("kcode").value,kcname:$("kcname").value,kcsem:$("kcsem").value,
     ayear:$("ayear").value,kstaff:$("kstaff").value,kdiv:$("kdiv").value,kabbr:$("kabbr").value,
-    kfrom:$("kfrom").value,kto:$("kto").value,kut1from:$("kut1from").value,kut1to:$("kut1to").value,kut2from:$("kut2from").value,kut2to:$("kut2to").value,khol:$("khol").value,psos:$("psos").value,
+    kfrom:$("kfrom").value,kto:$("kto").value,kextralist:$("kextralist")?$("kextralist").value:"",kut1from:$("kut1from").value,kut1to:$("kut1to").value,kut2from:$("kut2from").value,kut2to:$("kut2to").value,khol:$("khol").value,psos:$("psos").value,
     keep:[...KEEP],
     klec:[...document.querySelectorAll(".kl")].map(s=>s.value),
     kb:[...document.querySelectorAll(".kb")].map(c=>c.checked),
@@ -3999,6 +4156,7 @@ function loadDraft(){
   if(st.kabbr)$("kabbr").value=st.kabbr;
   if(st.kfrom)$("kfrom").value=st.kfrom;
   if(st.kto)$("kto").value=st.kto;
+  if(st.kextralist&&$("kextralist"))$("kextralist").value=st.kextralist;
   if(st.kut1from)$("kut1from").value=st.kut1from;
   if(st.kut1to)$("kut1to").value=st.kut1to;
   if(st.kut2from)$("kut2from").value=st.kut2from;
