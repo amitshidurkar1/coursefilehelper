@@ -1758,28 +1758,24 @@ function deterministicSplitUnitRows(u, targetCount){
  const n=Math.max(1,Math.round(targetCount)||srcRows.length);
  const m=srcRows.length;
 
- // Allocate how many K1 rows each original syllabus item gets (at least 1 when n >= m)
  const quotas=Array(m).fill(0);
  if(n>=m){
   const totalW=srcRows.reduce((s,r)=>s+(r.w||String(r.title||"").length||25),0)||m;
   const exact=srcRows.map(r=>((r.w||String(r.title||"").length||25)/totalW)*n);
   let assigned=0;
   exact.forEach((ex,i)=>{quotas[i]=Math.max(1,Math.floor(ex));assigned+=quotas[i]});
-  // If sum exceeded n (e.g. when n === m), trim largest first while keeping >= 1
   while(assigned>n){
    let bi=-1,bv=-1;
    quotas.forEach((q,i)=>{if(q>1&&q>bv){bv=q;bi=i}});
    if(bi<0)break;
    quotas[bi]--;assigned--;
   }
-  // Distribute remaining slots to items with largest fractional remainder
   while(assigned<n){
    let bi=0,bd=-1e9;
    exact.forEach((ex,i)=>{const rem=ex-quotas[i];if(rem>bd){bd=rem;bi=i}});
    quotas[bi]++;assigned++;
   }
  }else{
-  // More syllabus items than allotted hours: merge least-weighted adjacent items
   const merged=[];
   const grpSize=Math.ceil(m/n);
   for(let i=0;i<m;i+=grpSize){
@@ -1811,7 +1807,6 @@ function deterministicSplitUnitRows(u, targetCount){
     dateIdx:dateCursor++
    });
   }else{
-   // Split rawBody into q meaningful text chunks by clauses/words
    const cleanWords=rawBody.split(/\s+/).filter(Boolean);
    const clauses=rawBody.split(/(?:,|;|\band\b|\bwith\b|\bof\b|\bin\b)/i).map(s=>s.trim()).filter(Boolean);
    for(let p=0;p<q;p++){
@@ -1827,9 +1822,10 @@ function deterministicSplitUnitRows(u, targetCount){
     }else{
      partDesc=rawBody;
     }
+    // Plain syllabus content without "part 1 / part 2" labels
     out.push({
      tlo:r.tlo,
-     title:`${numCode} part ${p+1} - ${partDesc}`,
+     title:`${numCode} - ${partDesc}`,
      dateIdx:dateCursor++
     });
    }
@@ -1840,13 +1836,19 @@ function deterministicSplitUnitRows(u, targetCount){
 
 async function aiSplitUnitsForK1(U,courseName){
  const plannedByUnit=new Map();
+ const cleanPlainTitle=str=>String(str||"")
+  .trim()
+  .replace(/^[•*\-]+\s*/,"")
+  .replace(/\bpart\s*\d+\s*(?:of\s*\d+)?\s*[:\-–]?\s*/gi,"")
+  .replace(/\s{2,}/g," ")
+  .trim();
+
  for(const u of U){
   const hrsNum=Math.round(+u.hours||0);
   const targetCount=hrsNum>0?hrsNum:Math.max(1,+u.lec||u.rows.length||1);
   const baseRows=deterministicSplitUnitRows(u,targetCount);
   plannedByUnit.set(u.no,baseRows);
 
-  // Use AI to meaningfully split multi-part syllabus topics into targetCount rows while preserving TLO & numbering
   if(targetCount>1&&u.rows&&u.rows.length){
    const topicsText=u.rows.map(r=>`${r.tlo}: ${r.title}`).join("\n");
    const prompt=`You are an experienced MSBTE Civil Engineering diploma faculty member teaching "${courseName}".
@@ -1855,13 +1857,13 @@ Source syllabus topics:
 ${topicsText}
 
 Task:
-Divide the unit's syllabus content meaningfully across EXACTLY ${targetCount} sequential K1 rows so each row represents one focused teaching hour/date.
+Divide the unit's syllabus content cleanly and meaningfully across EXACTLY ${targetCount} sequential K1 rows so each row has plain, natural syllabus content for one teaching hour/date.
 Rules:
 1. Keep the exact TLO code from the matching source topic (e.g. "TLO 1.1").
-2. When a topic is split into multiple parts, format the title as "<subtopic_num> part 1 - <meaningful focused sub-concept>", "<subtopic_num> part 2 - <next meaningful sub-concept>", etc. (for example "1.1 part 1 - Modes of transportation overview", "1.1 part 2 - Road transport advantages and limitations").
+2. Do NOT write words like "part 1", "part 2", "Part I", "Part II", or part labels anywhere in the title. Write plain syllabus topic phrasing directly (for example "1.1 - Modes of transportation overview" or "1.1 - Road transport advantages and limitations").
 3. Do NOT invent facts outside the syllabus topics above.
 4. Reply with ONLY a valid JSON array of ${targetCount} objects:
-[{"tlo":"TLO 1.1","title":"1.1 part 1 - ..."}]`;
+[{"tlo":"TLO 1.1","title":"1.1 - ..."}]`;
 
    try{
     const ai=await askAI(prompt,"quick");
@@ -1871,18 +1873,16 @@ Rules:
       const fb=baseRows[idx];
       const rawTlo=String(item?.tlo||fb.tlo).trim();
       const normTlo=/^TLO\s*\d+\.\d+$/i.test(rawTlo)?rawTlo.replace(/^tlo\s*/i,"TLO "):fb.tlo;
-      const rawTitle=String(item?.title||"").trim().replace(/^[•*\-]+\s*/,"");
+      const cleaned=cleanPlainTitle(item?.title||"");
       return{
        tlo:normTlo,
-       title:rawTitle||fb.title,
+       title:cleaned||fb.title,
        dateIdx:idx
       };
      });
      plannedByUnit.set(u.no,aiRows);
     }
-   }catch(_){
-    // Keep deterministicSplitUnitRows fallback seamlessly
-   }
+   }catch(_){}
   }
  }
  return plannedByUnit;
