@@ -1774,7 +1774,142 @@ async function aiPed(rows,opts){
  return r?r.map(n=>opts[(+n)-1]||null):null;
 }
 
-function makeK(U,P,ped){
+function deterministicSplitUnitRows(u, targetCount){
+ const srcRows=Array.isArray(u.rows)&&u.rows.length?u.rows:[{tlo:`TLO ${u.no}.1`,title:`${u.no}.1 ${u.title}`,w:40}];
+ const n=Math.max(1,Math.round(targetCount)||srcRows.length);
+ const m=srcRows.length;
+
+ // Allocate how many K1 rows each original syllabus item gets (at least 1 when n >= m)
+ const quotas=Array(m).fill(0);
+ if(n>=m){
+  const totalW=srcRows.reduce((s,r)=>s+(r.w||String(r.title||"").length||25),0)||m;
+  const exact=srcRows.map(r=>((r.w||String(r.title||"").length||25)/totalW)*n);
+  let assigned=0;
+  exact.forEach((ex,i)=>{quotas[i]=Math.max(1,Math.floor(ex));assigned+=quotas[i]});
+  // If sum exceeded n (e.g. when n === m), trim largest first while keeping >= 1
+  while(assigned>n){
+   let bi=-1,bv=-1;
+   quotas.forEach((q,i)=>{if(q>1&&q>bv){bv=q;bi=i}});
+   if(bi<0)break;
+   quotas[bi]--;assigned--;
+  }
+  // Distribute remaining slots to items with largest fractional remainder
+  while(assigned<n){
+   let bi=0,bd=-1e9;
+   exact.forEach((ex,i)=>{const rem=ex-quotas[i];if(rem>bd){bd=rem;bi=i}});
+   quotas[bi]++;assigned++;
+  }
+ }else{
+  // More syllabus items than allotted hours: merge least-weighted adjacent items
+  const merged=[];
+  const grpSize=Math.ceil(m/n);
+  for(let i=0;i<m;i+=grpSize){
+   const chunk=srcRows.slice(i,i+grpSize);
+   merged.push({
+    tlo:chunk[0].tlo,
+    title:chunk.map(x=>x.title).join("; "),
+    w:chunk.reduce((s,x)=>s+(x.w||25),0)
+   });
+  }
+  return merged.slice(0,n).map((item,idx)=>({
+   tlo:item.tlo,
+   title:item.title,
+   dateIdx:idx
+  }));
+ }
+
+ const out=[];
+ let dateCursor=0;
+ srcRows.forEach((r,idx)=>{
+  const q=quotas[idx];
+  const codeMatch=String(r.title||"").match(/^(\d+\.\d+)\s*(.*)$/);
+  const numCode=codeMatch?codeMatch[1]:`${u.no}.${idx+1}`;
+  const rawBody=(codeMatch?codeMatch[2]:String(r.title||"")).trim();
+  if(q===1){
+   out.push({
+    tlo:r.tlo,
+    title:`${numCode} - ${rawBody}`,
+    dateIdx:dateCursor++
+   });
+  }else{
+   // Split rawBody into q meaningful text chunks by clauses/words
+   const cleanWords=rawBody.split(/\s+/).filter(Boolean);
+   const clauses=rawBody.split(/(?:,|;|\band\b|\bwith\b|\bof\b|\bin\b)/i).map(s=>s.trim()).filter(Boolean);
+   for(let p=0;p<q;p++){
+    let partDesc="";
+    if(clauses.length>=q){
+     const cStart=Math.floor((p*clauses.length)/q);
+     const cEnd=Math.max(cStart+1,Math.floor(((p+1)*clauses.length)/q));
+     partDesc=clauses.slice(cStart,cEnd).join(", ");
+    }else if(cleanWords.length>=q){
+     const wStart=Math.floor((p*cleanWords.length)/q);
+     const wEnd=Math.max(wStart+1,Math.floor(((p+1)*cleanWords.length)/q));
+     partDesc=cleanWords.slice(wStart,wEnd).join(" ");
+    }else{
+     partDesc=rawBody;
+    }
+    out.push({
+     tlo:r.tlo,
+     title:`${numCode} part ${p+1} - ${partDesc}`,
+     dateIdx:dateCursor++
+    });
+   }
+  }
+ });
+ return out.slice(0,n);
+}
+
+async function aiSplitUnitsForK1(U,courseName){
+ const plannedByUnit=new Map();
+ for(const u of U){
+  const hrsNum=Math.round(+u.hours||0);
+  const targetCount=hrsNum>0?hrsNum:Math.max(1,+u.lec||u.rows.length||1);
+  const baseRows=deterministicSplitUnitRows(u,targetCount);
+  plannedByUnit.set(u.no,baseRows);
+
+  // Use AI to meaningfully split multi-part syllabus topics into targetCount rows while preserving TLO & numbering
+  if(targetCount>1&&u.rows&&u.rows.length){
+   const topicsText=u.rows.map(r=>`${r.tlo}: ${r.title}`).join("\n");
+   const prompt=`You are an experienced MSBTE Civil Engineering diploma faculty member teaching "${courseName}".
+Unit ${u.no}: "${u.title}" has ${targetCount} allotted teaching hours/dates, so it needs EXACTLY ${targetCount} K1 teaching plan rows.
+Source syllabus topics:
+${topicsText}
+
+Task:
+Divide the unit's syllabus content meaningfully across EXACTLY ${targetCount} sequential K1 rows so each row represents one focused teaching hour/date.
+Rules:
+1. Keep the exact TLO code from the matching source topic (e.g. "TLO 1.1").
+2. When a topic is split into multiple parts, format the title as "<subtopic_num> part 1 - <meaningful focused sub-concept>", "<subtopic_num> part 2 - <next meaningful sub-concept>", etc. (for example "1.1 part 1 - Modes of transportation overview", "1.1 part 2 - Road transport advantages and limitations").
+3. Do NOT invent facts outside the syllabus topics above.
+4. Reply with ONLY a valid JSON array of ${targetCount} objects:
+[{"tlo":"TLO 1.1","title":"1.1 part 1 - ..."}]`;
+
+   try{
+    const ai=await askAI(prompt,"quick");
+    const arr=ai&&ai.data?extractArray(ai.data):null;
+    if(Array.isArray(arr)&&arr.length>=targetCount){
+     const aiRows=arr.slice(0,targetCount).map((item,idx)=>{
+      const fb=baseRows[idx];
+      const rawTlo=String(item?.tlo||fb.tlo).trim();
+      const normTlo=/^TLO\s*\d+\.\d+$/i.test(rawTlo)?rawTlo.replace(/^tlo\s*/i,"TLO "):fb.tlo;
+      const rawTitle=String(item?.title||"").trim().replace(/^[•*\-]+\s*/,"");
+      return{
+       tlo:normTlo,
+       title:rawTitle||fb.title,
+       dateIdx:idx
+      };
+     });
+     plannedByUnit.set(u.no,aiRows);
+    }
+   }catch(_){
+    // Keep deterministicSplitUnitRows fallback seamlessly
+   }
+  }
+ }
+ return plannedByUnit;
+}
+
+function makeK(U,P,ped,aiSplitMap){
  const k=kcourse(),from=pd($("kfrom").value),to=pd($("kto").value),skip=skipSet(),warn=[];
  const ay=$("ayear").value.trim()||(from.getMonth()>=5?from.getFullYear()+"-"+String(from.getFullYear()+1).slice(2):(from.getFullYear()-1)+"-"+String(from.getFullYear()).slice(2));
  const d=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"l"}),M=8,W=297,PH=210,LIM=PH-M-12;let y=0;
@@ -1782,16 +1917,42 @@ function makeK(U,P,ped){
  const nl=(t,w,sz)=>{d.setFont("times","normal");d.setFontSize(sz);return d.splitTextToSize(san(t),w-2.4).length};
  const sign=()=>{d.setFont("times","bold");d.setFontSize(10);d.text("Course Teacher",M+4,PH-M-3);d.text("HOD",W-M-4,PH-M-3,{align:"right"})};
  const cnt={};document.querySelectorAll(".kl").forEach(s=>cnt[+s.dataset.d]=+s.value);
- const Ls=slotList(cnt,from,to,skip),need=U.reduce((a,u)=>a+u.lec,0);
- if(Ls.length<need)warn.push(`You need ${need} lectures but only ${Ls.length} teaching dates are available between ${fd(from)} and ${fd(to)}. The last ${need-Ls.length} lecture(s) have no date; extend the dates or add lecture days.`);
- let p=0,gi=0;const opts=[...document.querySelectorAll(".kp")].filter(c=>c.checked).map(c=>c.value);
- U.forEach(u=>{
-  const seg=Ls.slice(p,p+u.lec);assignUnit(u);
-  u.rows.forEach(r=>{
-   if(seg.length&&r._s<seg.length){r._f=fd(seg[r._s]);r._t=fd(seg[Math.min(r._e,seg.length-1)])}
-   else{r._f="";r._t=""}
-   r.ped=(ped&&ped[gi])||(opts.length?opts[gi%opts.length]:"");PEDMAP[u.no+"|"+r.tlo]=r.ped;gi++});
-  p+=u.lec});
+ const Ls=slotList(cnt,from,to,skip);
+
+ // Allotted hours per unit (or lecture count if hours not entered) determines exact K1 date & row count for that unit
+ const unitPlanSpecs=U.map(u=>{
+  const hrsNum=Math.round(+u.hours||0);
+  const allotCount=hrsNum>0?hrsNum:Math.max(1,+u.lec||u.rows.length||1);
+  const customRows=(aiSplitMap&&aiSplitMap.get(u.no))||deterministicSplitUnitRows(u,allotCount);
+  return{u,allotCount,k1Rows:customRows.slice(0,allotCount)};
+ });
+
+ const need=unitPlanSpecs.reduce((a,sp)=>a+sp.allotCount,0);
+ if(Ls.length<need)warn.push(`You need ${need} allotted teaching dates across units but only ${Ls.length} teaching dates are available between ${fd(from)} and ${fd(to)}. The remaining slot(s) have no date; extend the dates or add lecture days.`);
+
+ let p=0,gi=0;
+ const opts=[...document.querySelectorAll(".kp")].filter(c=>c.checked).map(c=>c.value);
+ const preparedUnits=unitPlanSpecs.map(sp=>{
+  const seg=Ls.slice(p,p+sp.allotCount);
+  p+=sp.allotCount;
+  const rows=sp.k1Rows.map((kr,idx)=>{
+   const dt=seg[idx]||null;
+   const fStr=dt?fd(dt):"";
+   const tStr=dt?fd(dt):"";
+   const pedVal=(ped&&ped[gi])||(opts.length?opts[gi%opts.length]:"");
+   PEDMAP[sp.u.no+"|"+kr.tlo+"|"+idx]=pedVal;
+   gi++;
+   return{
+    tlo:kr.tlo,
+    title:kr.title,
+    _f:fStr,
+    _t:tStr,
+    ped:pedVal
+   };
+  });
+  return{u:sp.u,rows,allotCount:sp.allotCount};
+ });
+
  const c=[18,14,18,90,20,20,20,20,30,31],X=[M];c.forEach((w,i)=>X.push(X[i]+w));
  const head1=()=>{
   d.setFont("times","normal");d.setFontSize(9);d.text("For AICTE Diploma Engineering Courses",M,M+4);d.text("wef-2023-24",M+190,M+4);d.setFont("times","bold");d.text("K1",W-M,M+4,{align:"right"});
@@ -1802,7 +1963,9 @@ function makeK(U,P,ped){
   d.text("Programme: CE",M,M+34);d.text("Course: "+san(k.name),M+80,M+34);d.text("Course Code: "+k.code,M+190,M+34);d.text("Div-"+san($("kdiv").value.trim()),M+255,M+34);
   d.text("Semester : "+SEMW[k.sem-1],M,M+39);
   y=M+42;d.setLineWidth(.3);d.setDrawColor(0);
-  const hh=20,lab=["Unit No.\n(Allocated Hrs.)","CO\n(Mention only number)","TLO aligned to CO's","Title/Details"];
+  const hh=20,lab=["Unit No.
+(Allocated Hrs.)","CO
+(Mention only number)","TLO aligned to CO's","Title/Details"];
   for(let i=0;i<4;i++){d.rect(X[i],y,c[i],hh);ct(lab[i],X[i],y,c[i],hh,7.5,1)}
   d.rect(X[4],y,c[4]+c[5],10);ct("Plan (From-to & No. of Lectures.)",X[4],y,c[4]+c[5],10,7,1);
   d.rect(X[6],y,c[6]+c[7],10);ct("Actual Execution (From-to & No. of Lectures.)",X[6],y,c[6]+c[7],10,7,1);
@@ -1811,17 +1974,70 @@ function makeK(U,P,ped){
   d.rect(X[9],y,c[9],hh);ct("Remarks (Topic complete / Deviation) And Details Given for self-learning /Contents beyond curriculum/IKS)",X[9],y,c[9],hh,6.2,1);
   y+=hh};
  head1();
- U.forEach(u=>{
-  const topic=`Topic ${u.no}] ${u.title}${u.marks?". ("+u.marks+" Marks)":""}`;let seg=y;
-  const close=()=>{const h=y-seg;if(h<=0)return;d.rect(X[0],seg,c[0],h);d.rect(X[1],seg,c[1],h);ct(u.hours!==""?`${u.no}\n(${p2(u.hours)})`:String(u.no),X[0],seg,c[0],h,9,1);ct(u.co,X[1],seg,c[1],h,9,1)};
-  const brk=h=>{if(y+h>LIM){close();d.addPage("a4","l");head1();seg=y}};
+
+ preparedUnits.forEach(({u,rows})=>{
+  const topic=`Topic ${u.no}] ${u.title}${u.marks?". ("+u.marks+" Marks)":""}`;
+  let unitSegY=y;
+  const closeUnit=()=>{
+   const h=y-unitSegY;if(h<=0)return;
+   d.rect(X[0],unitSegY,c[0],h);d.rect(X[1],unitSegY,c[1],h);
+   ct(u.hours!==""?`${u.no}
+(${p2(u.hours)})`:String(u.no),X[0],unitSegY,c[0],h,9,1);
+   ct(u.co,X[1],unitSegY,c[1],h,9,1);
+  };
+  const brk=h=>{
+   if(y+h>LIM){
+    closeUnit();
+    d.addPage("a4","l");
+    head1();
+    unitSegY=y;
+    return true;
+   }
+   return false;
+  };
   const th=Math.max(8,nl(topic,X[10]-X[2],9)*4+3);brk(th+12);
   d.rect(X[2],y,X[10]-X[2],th);ct(topic,X[2],y,X[10]-X[2],th,9,1);y+=th;
-  u.rows.forEach(r=>{
-   const h=Math.max(10,nl(r.title,c[3],8)*3.6+3,nl(r.ped,c[8],7)*3.1+3);brk(h);
-   for(let i=2;i<10;i++)d.rect(X[i],y,c[i],h);
-   ct(r.tlo,X[2],y,c[2],h,8,1);ct(r.title,X[3],y,c[3],h,8,0,"l");ct(r._f,X[4],y,c[4],h,8);ct(r._t,X[5],y,c[5],h,8);ct(r.ped,X[8],y,c[8],h,7);y+=h});
-  close()});
+
+  // Group consecutive rows with the same TLO so common TLO cells merge cleanly across those rows
+  let i=0;
+  while(i<rows.length){
+   const curTlo=rows[i].tlo;
+   let j=i;
+   while(j<rows.length&&rows[j].tlo===curTlo)j++;
+   const groupRows=rows.slice(i,j);
+
+   let tloSegY=y;
+   const closeTlo=()=>{
+    const thH=y-tloSegY;
+    if(thH>0){
+     d.rect(X[2],tloSegY,c[2],thH);
+     ct(curTlo,X[2],tloSegY,c[2],thH,8,1);
+    }
+   };
+
+   groupRows.forEach(r=>{
+    const h=Math.max(10,nl(r.title,c[3],8)*3.6+3,nl(r.ped,c[8],7)*3.1+3);
+    if(y+h>LIM){
+     closeTlo();
+     closeUnit();
+     d.addPage("a4","l");
+     head1();
+     unitSegY=y;
+     tloSegY=y;
+    }
+    for(let col=3;col<10;col++)d.rect(X[col],y,c[col],h);
+    ct(r.title,X[3],y,c[3],h,8,0,"l");
+    ct(r._f,X[4],y,c[4],h,8);
+    ct(r._t,X[5],y,c[5],h,8);
+    ct(r.ped,X[8],y,c[8],h,7);
+    y+=h;
+   });
+   closeTlo();
+   i=j;
+  }
+  closeUnit();
+ });
+
  sign();
  const bs=getActiveBatches();
  if(P.length&&bs.length){
@@ -1855,20 +2071,30 @@ function makeK(U,P,ped){
  return{d,warn,k,ay,Ls}}
 $("kpdf").onclick=async()=>{ gzTick("Preparing K1 + K2 schedule PDF…",18,92);
  const m=$("kmsg");m.textContent="";const k=kcourse();
- if(!k){m.textContent="Please enter a valid course code (and course name if custom) in Step 1.";return}
- if(!$("kfrom").value||!$("kto").value||pd($("kto").value)<pd($("kfrom").value)){m.textContent="Please set a valid From and To date.";return}
- if(![...document.querySelectorAll(".kl")].some(s=>+s.value>0)){m.textContent="Please choose at least one lecture day.";return}
- const{U,bad}=readUnits();if(bad){m.textContent=bad;return}
+ if(!k){m.textContent="Please enter a valid course code (and course name if custom) in Step 1.";gzHide();return}
+ if(!$("kfrom").value||!$("kto").value||pd($("kto").value)<pd($("kfrom").value)){m.textContent="Please set a valid From and To date.";gzHide();return}
+ if(![...document.querySelectorAll(".kl")].some(s=>+s.value>0)){m.textContent="Please choose at least one lecture day.";gzHide();return}
+ const{U,bad}=readUnits();if(bad){m.textContent=bad;gzHide();return}
  const P=[...document.querySelectorAll(".kpr")].map(c=>({title:c.querySelector(".pt").value.trim(),llo:c.querySelector(".pl").value.trim()})).filter(r=>r.title||r.llo);
- if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";return}
+ if(!(window.jspdf&&window.jspdf.jsPDF)){m.textContent="PDF library did not load. Reload the page.";gzHide();return}
  $("kpdf").disabled=true;
  try{
+  m.textContent="Dividing unit syllabus across allotted hours with AI…";
+  gzShow("Splitting unit syllabus across allotted hours with AI…",36);
+  const aiSplitMap=await aiSplitUnitsForK1(U,k.name);
   let ped=null;const opts=[...document.querySelectorAll(".kp")].filter(c=>c.checked).map(c=>c.value);
-  if($("kaiped").checked&&opts.length){m.textContent="AI is choosing teaching methods…";ped=await aiPed(U.flatMap(u=>u.rows),opts)}
-  m.textContent="";const r=makeK(U,P,ped),fn=`K1-K2_${r.k.code}_${r.ay}.pdf`;
+  if($("kaiped").checked&&opts.length){
+   m.textContent="AI is choosing teaching methods…";
+   gzShow("AI is choosing teaching methods…",68);
+   const flatRows=[...aiSplitMap.values()].flat();
+   ped=await aiPed(flatRows,opts);
+  }
+  m.textContent="";
+  gzShow("Rendering K1 + K2 PDF…",86);
+  const r=makeK(U,P,ped,aiSplitMap),fn=`K1-K2_${r.k.code}_${r.ay}.pdf`;
   r.d.save(fn); gzDone("K1 + K2 PDF ready");
   m.textContent=`PDF downloaded. ${r.Ls.length} lecture dates were available (public holidays, Saturdays and Sundays excluded).`+(r.warn.length?" Please note: "+r.warn.join(" "):"")
- }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error")}
+ }catch(e){m.textContent="PDF could not be created: "+(e.message||e.code||"error");gzHide()}
  finally{$("kpdf").disabled=false}
 };
 
