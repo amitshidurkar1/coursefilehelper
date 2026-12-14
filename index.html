@@ -688,7 +688,7 @@ body.gz-busy .topbar .top-actions button:not(#themetoggle){
 <main>
 <div class="tabs" id="tabbar"></div>
 <div id="cbar" class="note"></div>
-<div id="p1">
+<div id="p1" style="display:none">
 <h1>CO–PO–PSO Mapper</h1>
 <p class="sub">Course Outcomes sync automatically from Step 1 (or edit them directly below). Generate NBA-ready CO–PO–PSO matrices with Bloom’s taxonomy justifications.</p>
 
@@ -723,7 +723,7 @@ PSO2: Construction, Execution and Maintenance: execute civil engineering constru
 <div class="card"><h2>Program Outcomes &amp; PSO Reference</h2><div id="polist" class="note" style="display:flex;flex-direction:column;gap:6px"></div></div>
 </div>
 </div>
-<div id="p2" style="display:none">
+<div id="p2">
 <h1>Course Setup</h1>
 <p class="sub">Enter your course details step by step—only one focused section is shown at a time.</p>
 
@@ -3941,13 +3941,19 @@ function renderSumm(){
  if(f&&t&&pd(t)>=pd(f))ok(`K2 practical dates start after 1st week (${fd(new Date(pd(f).getFullYear(),pd(f).getMonth(),pd(f).getDate()+7))}) so theory coverage precedes lab sessions.`);
  box.innerHTML=rows.map(r=>`<p style="margin:6px 0;${r[0]==="⚠"?"color:#d97706;border-color:rgba(217,119,6,0.35)":"color:var(--good);border-color:rgba(5,150,105,0.28)"}">${esc2(r)}</p>`).join("")}
 function showTab(i){
- CUR=i;STEPS.forEach((s,j)=>{$(s[0]).style.display=j==i?"block":"none"});
- [...$("tabbar").children].forEach((b,j)=>b.className="tab"+(j==i?" on":""));
- if(STEPS[i][0]==="p1")prefillCOs();
- if(STEPS[i][0]==="p5")renderSumm();
- if(STEPS[i][0]==="p6"){syncAsnUnitControls();renderASN();}
- if(STEPS[i][0]==="p7"){syncAsnUnitControls();renderDIF();}
- if(STEPS[i][0]==="p8"){syncAsnUnitControls();renderCT();}
+ const idx=Math.max(0,Math.min(STEPS.length-1,+i||0));
+ CUR=idx;
+ STEPS.forEach((s,j)=>{
+  const el=$(s[0]);
+  if(el)el.style.display=(j===idx)?"block":"none";
+ });
+ [...$("tabbar").children].forEach((b,j)=>b.className="tab"+(j===idx?" on":""));
+ if(STEPS[idx][0]==="p2"&&typeof showSubStep==="function"&&typeof SUBCUR==="number")showSubStep(SUBCUR);
+ if(STEPS[idx][0]==="p1")prefillCOs();
+ if(STEPS[idx][0]==="p5")renderSumm();
+ if(STEPS[idx][0]==="p6"){syncAsnUnitControls();renderASN();}
+ if(STEPS[idx][0]==="p7"){syncAsnUnitControls();renderDIF();}
+ if(STEPS[idx][0]==="p8"){syncAsnUnitControls();renderCT();}
  window.scrollTo({top:0})}
 function goStep(i){if(CUR===0&&i>0&&!kcourse()){alert("Please enter a valid 6-digit course code (and course name if custom) in Step 1 first.");return}showTab(i)}
 $("tabbar").innerHTML=STEPS.map((s,i)=>`<button class="tab" data-i="${i}">${s[1]}</button>`).join("");
@@ -4116,6 +4122,7 @@ window.addEventListener("error",()=>{if(typeof gzHide==="function")gzHide()});
 window.addEventListener("unhandledrejection",()=>{if(typeof gzHide==="function")gzHide()});
 loadDraft();
 syncShared();
+if(typeof showSubStep==="function")showSubStep(0);
 showTab(0);
 initAI();
 </script>
